@@ -1,0 +1,4 @@
+t3-fork/
+node_modules/
+.DS_Store
+*.log

@@ -1,0 +1,2 @@
+import{i as e}from"./rolldown-runtime-9C0vUP4u.js";import{EH as t,vH as n,xr as r}from"./diffRendering-DkYiGxxp.js";var i=n(),a=e(t(),1),o=150;function s(e){let t=(0,i.c)(4),[n,s]=(0,a.useState)(null),c=(0,a.useRef)(void 0),l=n!==null&&e(n);n!==null&&!l&&s(null);let u;t[0]===Symbol.for(`react.memo_cache_sentinel`)?(u=e=>{clearTimeout(c.current),e===null?s(null):c.current=setTimeout(()=>s(e),o)},t[0]=u):u=t[0];let d=r(u),f=l?n:null,p;return t[1]!==d||t[2]!==f?(p=[f,d],t[1]=d,t[2]=f,t[3]=p):p=t[3],p}export{s as t};
+//# sourceMappingURL=useIntentTarget-pOl3ARsk.js.map

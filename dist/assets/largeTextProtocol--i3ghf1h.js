@@ -1,0 +1,2 @@
+import{i as e}from"./rolldown-runtime-9C0vUP4u.js";import{EH as t}from"./diffRendering-DkYiGxxp.js";var n=(0,e(t(),1).createContext)(null);function r(...e){return JSON.stringify(e)}function i(e=100){let t=new Map;return{get:e=>e===null?void 0:t.get(e),set(n,r){if(n===null)return;t.delete(n),t.set(n,r);let i=t.keys().next();t.size>e&&!i.done&&t.delete(i.value)}}}var a=268435456,o=1024,s=12e5,c=67108864;export{n as a,s as i,a as n,i as o,o as r,r as s,c as t};
+//# sourceMappingURL=largeTextProtocol--i3ghf1h.js.map
