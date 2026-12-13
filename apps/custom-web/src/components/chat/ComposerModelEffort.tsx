@@ -708,7 +708,7 @@ function clampRatio(value: number) {
 /**
  * The reasoning levels as a draggable slider, under the model list. Pointer picks land on the
  * nearest level immediately; arrow keys step one level at a time. Ticks mark every level, and the
- * fill runs from blue to purple as the level climbs.
+ * fill runs from blue to purple with drifting star particles at the higher levels.
  */
 function EffortSlider(props: { control: ColumnControl; traits: TraitsSelection }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -863,8 +863,8 @@ function EffortSlider(props: { control: ColumnControl; traits: TraitsSelection }
                 left: `${choices.length > 1 ? (choiceIndex / (choices.length - 1)) * 100 : 0}%`,
                 backgroundColor:
                   index >= 0 && choiceIndex <= index
-                    ? "rgba(255,255,255,0.75)"
-                    : "rgba(255,255,255,0.35)",
+                    ? "rgba(255,255,255,0.78)"
+                    : "rgba(255,255,255,0.38)",
               }}
             />
           ))}
