@@ -4,12 +4,12 @@ import {
   isReasoningControl,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
-import type { ProviderOptionDescriptor, RuntimeMode } from "@t3tools/contracts";
+import type { ProviderOptionDescriptor } from "@t3tools/contracts";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { CheckIcon, ChevronRightIcon, ChevronUpIcon, WorkflowIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, use, useRef, useState } from "react";
+import { CheckIcon, ChevronRightIcon, WorkflowIcon } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, use, useMemo, useRef, useState } from "react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
@@ -23,8 +23,7 @@ import {
 } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import type { ComposerControlSize } from "./ComposerControl";
-import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
-import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
+import { composerFloatingLayerProps } from "./composerEventScope";
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import { DockedPickerContext } from "./ProviderModelPicker";
 import {
@@ -684,90 +683,266 @@ function UltracodeControl(props: { traits: TraitsSelectionInput }) {
   );
 }
 
-/** Permissions change rarely, so the footer names the mode and nests the choice in a menu. */
-function PermissionsMenu(props: {
-  runtimeMode: RuntimeMode;
-  options: ReadonlyArray<RuntimeModeOption>;
-  onChange: (mode: RuntimeMode) => void;
-}) {
-  const gt = useGT();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const current = props.options.find((option) => option.mode === props.runtimeMode);
-  if (!current) return null;
-  const CurrentIcon = current.icon;
+const EFFORT_HEADER = "flex items-baseline justify-between gap-2 pb-2";
+const EFFORT_PANEL = "border-t border-border/70 bg-muted/40 px-3 py-2.5";
+const EFFORT_SLIDER_TRACK =
+  "relative h-7 w-full touch-none select-none overflow-hidden rounded-full bg-[rgba(128,128,145,0.18)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.24),inset_0_0_0_1px_rgba(255,255,255,0.06)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+// The fill runs from the track's left edge to the knob's centre; only its left end is round, so
+// the knob covers the straight right seam instead of leaving a rounded gap beside it.
+const EFFORT_SLIDER_FILL =
+  "pointer-events-none absolute inset-y-0 left-0 rounded-l-full shadow-[0_0_14px_rgba(168,85,247,0.45)] transition-[width] duration-150 ease-out motion-reduce:transition-none";
+const EFFORT_SLIDER_STARS =
+  "pointer-events-none absolute inset-y-0 left-0 overflow-hidden rounded-l-full motion-reduce:hidden";
+const EFFORT_SLIDER_STAR =
+  "pointer-events-none absolute left-0 right-0 h-[3px] motion-reduce:hidden";
+const EFFORT_SLIDER_RAIL = "pointer-events-none absolute inset-y-0 left-[13px] right-[13px]";
+const EFFORT_SLIDER_KNOB =
+  "pointer-events-none absolute top-1/2 size-6.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_1px_6px_rgba(0,0,0,0.38),0_0_0_0.5px_rgba(0,0,0,0.06)] transition-[left] duration-150 ease-out motion-reduce:transition-none";
+const EFFORT_SLIDER_TICK =
+  "pointer-events-none absolute top-1/2 size-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors duration-150 ease-out motion-reduce:transition-none";
+
+function clampRatio(value: number) {
+  return Math.max(0, Math.min(1, value));
+}
+
+/**
+ * The reasoning levels as a draggable slider, under the model list. Pointer picks land on the
+ * nearest level immediately; arrow keys step one level at a time. Ticks mark every level, and the
+ * fill runs from blue to purple as the level climbs.
+ */
+function EffortSlider(props: { control: ColumnControl; traits: TraitsSelection }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  // One set of drifting stars for the slider's lifetime: re-randomising on every drag frame
+  // would make them jump between positions.
+  const stars = useMemo(
+    () =>
+      Array.from({ length: 14 }, (_, index) => ({
+        id: index,
+        top: 10 + Math.random() * 80,
+        duration: 2.4 + Math.random() * 2.6,
+        delay: Math.random() * 3.2,
+        brightness: 0.35 + Math.random() * 0.65,
+      })),
+    [],
+  );
+  const { control, traits } = props;
+  if (control.kind === "boolean") {
+    const { descriptor } = control;
+    const checked = descriptor.currentValue === true;
+    return (
+      <div className={EFFORT_HEADER}>
+        <span className="font-medium text-sm">{descriptor.label}</span>
+        <Switch
+          size="sm"
+          checked={checked}
+          onCheckedChange={(next) => traits.changeBoolean(descriptor.id, next)}
+          aria-label={descriptor.label}
+        />
+      </div>
+    );
+  }
+  const { descriptor } = control;
+  const choices = selectableProviderOptionChoices(descriptor);
+  const value = traits.selectValue(descriptor);
+  const index = choices.findIndex((choice) => choice.id === value);
+  const locked =
+    descriptor.id === traits.primarySelectDescriptor?.id && traits.ultrathinkInBodyText;
+  const canChange = !locked && choices.length > 1;
+  const currentLabel =
+    index >= 0 ? choices[index]!.label : traits.currentLabel(descriptor) || descriptor.label;
+  const ratio = choices.length > 1 ? Math.max(0, index) / (choices.length - 1) : 0;
+  // From the track's left edge to the knob's centre, so both ends sit flush.
+  const fillWidth = `calc(13px + (100% - 26px) * ${ratio})`;
+  const showStars = choices.length > 1 && ratio >= 0.6;
+  const changeTo = (nextIndex: number) => {
+    const choice = choices[nextIndex];
+    if (!choice || choice.id === value) return;
+    traits.changeSelect(descriptor, choice.id);
+  };
+  const pickFromClientX = (clientX: number) => {
+    const track = trackRef.current;
+    if (!track || !canChange) return;
+    const rect = track.getBoundingClientRect();
+    const ratioFromPointer = clampRatio((clientX - rect.left - 13) / Math.max(1, rect.width - 26));
+    changeTo(Math.round(ratioFromPointer * (choices.length - 1)));
+  };
+  const step = (direction: 1 | -1) => {
+    if (!canChange) return;
+    const from = index >= 0 ? index : 0;
+    const next = Math.max(0, Math.min(choices.length - 1, from + direction));
+    if (next !== from) changeTo(next);
+  };
   return (
-    <Menu
-      open={menuOpen}
-      onOpenChange={setMenuOpen}
-      onOpenChangeComplete={(open) => {
-        if (open) focusCheckedPermission(triggerRef.current);
-      }}
-    >
-      <MenuTrigger
-        render={
-          <button
-            ref={triggerRef}
-            type="button"
-            data-composer-permissions-trigger
-            aria-label={gt`Permissions: ${{ mode: current.label }}`}
-            className="ms-auto flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-muted-foreground text-xs outline-none hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-foreground/[0.09] data-popup-open:text-foreground"
-          />
-        }
-      >
-        <CurrentIcon aria-hidden="true" className="size-3.5" />
-        {current.label}
-        <ChevronUpIcon aria-hidden="true" className="size-3" />
-      </MenuTrigger>
-      <MenuPopup
-        side="top"
-        align="end"
-        {...composerFloatingLayerProps}
-        onBlur={(event) => {
-          // Base UI skips focus-out dismissal when focus returns to the pre-open trigger.
-          if (
-            event.relatedTarget instanceof Node &&
-            !event.currentTarget.contains(event.relatedTarget) &&
-            !triggerRef.current?.contains(event.relatedTarget)
-          ) {
-            setMenuOpen(false);
-          }
+    <>
+      <div className={EFFORT_HEADER}>
+        <span className="font-medium text-sm">{descriptor.label}</span>
+        <span className="truncate font-medium text-primary text-sm">{currentLabel}</span>
+      </div>
+      <div
+        ref={trackRef}
+        role="slider"
+        tabIndex={canChange ? 0 : -1}
+        aria-label={descriptor.label}
+        aria-valuemin={0}
+        aria-valuemax={Math.max(0, choices.length - 1)}
+        aria-valuenow={index >= 0 ? index : 0}
+        aria-valuetext={currentLabel}
+        aria-disabled={!canChange || undefined}
+        data-effort-row
+        data-composer-effort-slider="true"
+        data-composer-effort-value={value}
+        className={cn(
+          EFFORT_SLIDER_TRACK,
+          canChange ? "cursor-pointer" : "cursor-not-allowed opacity-45 saturate-[.25]",
+        )}
+        onPointerDown={(event) => {
+          if (!canChange) return;
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          pickFromClientX(event.clientX);
+        }}
+        onPointerMove={(event) => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          pickFromClientX(event.clientX);
         }}
         onKeyDown={(event) => {
-          const modified = event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
-          if (event.key !== "Tab" || modified) return;
-          // Tab past the last footer item hits the popover's guard and focuses its trigger.
+          if (!canChange) return;
+          const key = event.key;
+          if (
+            key !== "ArrowRight" &&
+            key !== "ArrowUp" &&
+            key !== "ArrowLeft" &&
+            key !== "ArrowDown"
+          ) {
+            if (key !== "Home" && key !== "End") return;
+          }
           event.preventDefault();
-          setMenuOpen(false);
-          triggerRef.current?.focus();
+          event.stopPropagation();
+          if (key === "Home") changeTo(0);
+          else if (key === "End") changeTo(choices.length - 1);
+          else step(key === "ArrowRight" || key === "ArrowUp" ? 1 : -1);
         }}
       >
-        <ComposerPermissionsSection
-          runtimeMode={props.runtimeMode}
-          runtimeModeOptions={props.options}
-          onRuntimeModeChange={props.onChange}
+        <span
+          className={EFFORT_SLIDER_FILL}
+          style={{
+            width: fillWidth,
+            background: "linear-gradient(90deg, #4d93f8 0%, #6366f1 55%, #a855f7 100%)",
+          }}
         />
-      </MenuPopup>
-    </Menu>
+        {showStars ? (
+          <span
+            data-composer-effort-stars="true"
+            className={EFFORT_SLIDER_STARS}
+            style={{ width: fillWidth }}
+          >
+            {stars.map((star) => (
+              <span
+                key={star.id}
+                className={EFFORT_SLIDER_STAR}
+                style={{
+                  top: `${star.top}%`,
+                  // A negative delay starts each star mid-flight, so the field is already full.
+                  animation: `composer-effort-star-sweep ${star.duration}s linear -${star.delay}s infinite`,
+                }}
+              >
+                <span
+                  className="absolute left-full top-0 size-[2px] -translate-x-1/2 rounded-full bg-[#f5f3ff] shadow-[0_0_5px_rgba(216,180,254,0.95)]"
+                  style={{ opacity: star.brightness }}
+                />
+              </span>
+            ))}
+          </span>
+        ) : null}
+        <span className={EFFORT_SLIDER_RAIL}>
+          {choices.map((choice, choiceIndex) => (
+            <span
+              key={choice.id}
+              className={EFFORT_SLIDER_TICK}
+              style={{
+                left: `${choices.length > 1 ? (choiceIndex / (choices.length - 1)) * 100 : 0}%`,
+                backgroundColor:
+                  index >= 0 && choiceIndex <= index
+                    ? "rgba(255,255,255,0.75)"
+                    : "rgba(255,255,255,0.35)",
+              }}
+            />
+          ))}
+          <span className={EFFORT_SLIDER_KNOB} style={{ left: `${ratio * 100}%` }} />
+        </span>
+      </div>
+      {locked ? (
+        <p className="pt-2 text-muted-foreground text-xs">
+          <T>The prompt's "ultrathink" text controls this level.</T>
+        </p>
+      ) : null}
+    </>
   );
 }
 
-/** The model picker's footer: speed stays one click away, permissions sit one menu deeper. */
-export function ComposerPickerFooter(props: {
-  traits: TraitsSelectionInput | null;
-  runtimeMode: RuntimeMode;
-  runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
-  onRuntimeModeChange: (mode: RuntimeMode) => void;
-}) {
+/** Other traits, such as an agent's session mode, under the effort slider. */
+function EffortSecondaryOptions(props: { traits: TraitsSelection }) {
+  const { others } = columnControls(
+    props.traits.selectDescriptors,
+    props.traits.booleanDescriptors,
+  );
+  if (props.traits.modelIsUnavailable || others.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
-      {props.traits ? <SpeedControl traits={props.traits} /> : null}
-      {props.traits ? <UltracodeControl traits={props.traits} /> : null}
-      <PermissionsMenu
-        runtimeMode={props.runtimeMode}
-        options={props.runtimeModeOptions}
-        onChange={props.onRuntimeModeChange}
-      />
+    <div className="mt-2 flex flex-col gap-0.5 border-t border-border/70 pt-2">
+      {others.map((control, index) =>
+        control.kind === "boolean" ? (
+          <OptionSwitchRow
+            key={control.descriptor.id}
+            descriptor={control.descriptor}
+            traits={props.traits}
+            tabStop={index === 0}
+          />
+        ) : (
+          <OptionMenuRow
+            key={control.descriptor.id}
+            descriptor={control.descriptor}
+            traits={props.traits}
+            tabStop={index === 0}
+          />
+        ),
+      )}
     </div>
   );
+}
+
+function EffortPanelBody(props: { traits: TraitsSelectionInput }) {
+  const traits = useTraitsSelection(props.traits);
+  if (!traits.hasAnyControls) return null;
+  if (traits.modelIsUnavailable) {
+    return (
+      <div className={EFFORT_PANEL}>
+        {traits.descriptors.map((descriptor) => {
+          const value = traits.currentLabel(descriptor);
+          return value ? (
+            <div key={descriptor.id} className="flex items-baseline justify-between gap-2 py-0.5">
+              <span className="text-muted-foreground text-xs">{descriptor.label}</span>
+              <span className="text-muted-foreground/80 text-xs">{value}</span>
+            </div>
+          ) : null;
+        })}
+      </div>
+    );
+  }
+  const { effort } = columnControls(traits.selectDescriptors, traits.booleanDescriptors);
+  return (
+    <div data-model-picker-effort="" className={EFFORT_PANEL}>
+      {effort ? <EffortSlider control={effort} traits={traits} /> : null}
+      <EffortSecondaryOptions traits={traits} />
+      <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
+        <SpeedControl traits={props.traits} />
+        <UltracodeControl traits={props.traits} />
+      </div>
+    </div>
+  );
+}
+
+/** The model picker's under-list panel: the effort slider, other traits and speed. */
+export function ComposerEffortPanel(props: { traits: TraitsSelectionInput | null }) {
+  if (!props.traits) return null;
+  return <EffortPanelBody traits={props.traits} />;
 }

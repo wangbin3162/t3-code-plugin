@@ -1,11 +1,13 @@
 import type { ModelSelection, ProviderInstanceId, RuntimeMode } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 import { T, useGT, useMessages } from "gt-react";
+import { CheckIcon } from "lucide-react";
 import { type ComponentProps, memo, use, useId, useRef, useState } from "react";
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { cn } from "~/lib/utils";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
 import { focusRequestedPermission, useComposerMenuProps } from "./composerEventScope";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
@@ -24,7 +26,9 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   size?: "sm" | "xs";
   hidden?: boolean;
-  /** How the permissions chip shows: hidden while the thread matches the user's default. */
+  /** The mode saved in settings, named as "From settings" in the menu. */
+  defaultRuntimeMode?: RuntimeMode | undefined;
+  /** How the permissions chip shows: label, or icon only in a collapsed composer. */
   accessDisplay?: "label" | "icon" | "hidden";
   /** Draw the icon in the label color, not muted (the mode differs from the user's default). */
   emphasized?: boolean;
@@ -41,7 +45,6 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
     props.runtimeModeOptions.find((option) => option.mode === props.runtimeMode) ??
     resolveRuntimeModeOption("approval-required", messages);
   const RuntimeModeIcon = runtimeModeOption.icon;
-  // The chip opens the same Permissions toggle used in the model picker and the overflow menu.
   const permissionsTooltip = gt`Permissions: ${{ mode: runtimeModeOption.label }}. ${{ description: runtimeModeOption.description }}`;
   const permissionsChip = (
     <Menu
@@ -83,10 +86,25 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
         </TooltipTrigger>
         <TooltipPopup side="top">{permissionsTooltip}</TooltipPopup>
       </Tooltip>
-      <MenuPopup align="start" {...composerFloatingLayerProps}>
-        <ComposerPermissionsSection
+      <MenuPopup
+        side="top"
+        align="end"
+        {...composerFloatingLayerProps}
+        onBlur={(event) => {
+          // Base UI skips focus-out dismissal when focus returns to the pre-open trigger.
+          if (
+            event.relatedTarget instanceof Node &&
+            !event.currentTarget.contains(event.relatedTarget) &&
+            !permissionsChipRef.current?.contains(event.relatedTarget)
+          ) {
+            setOpen(false);
+          }
+        }}
+      >
+        <ComposerPermissionsList
           runtimeMode={props.runtimeMode}
           runtimeModeOptions={props.runtimeModeOptions}
+          defaultRuntimeMode={props.defaultRuntimeMode}
           onRuntimeModeChange={props.onRuntimeModeChange}
         />
       </MenuPopup>
@@ -95,6 +113,82 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
 
   return accessDisplay === "hidden" ? null : permissionsChip;
 });
+
+/**
+ * Permission modes as a vertical list, each naming its rule below the name. The chip sits beside
+ * the send button, so this menu opens upward from the composer footer.
+ */
+export function ComposerPermissionsList(props: {
+  runtimeMode: RuntimeMode;
+  runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
+  defaultRuntimeMode?: RuntimeMode | undefined;
+  onRuntimeModeChange: (mode: RuntimeMode) => void;
+}) {
+  const gt = useGT();
+  const descriptionId = useId();
+  return (
+    <div data-composer-permissions className="w-80 p-1.5">
+      <div className="px-2 pt-1 pb-1.5 font-medium text-muted-foreground text-xs">
+        <T>Permissions</T>
+      </div>
+      <MenuPrimitive.RadioGroup
+        aria-label={gt`Permissions`}
+        value={props.runtimeMode}
+        onValueChange={(value: RuntimeMode) => {
+          if (value !== props.runtimeMode) props.onRuntimeModeChange(value);
+        }}
+        className="flex flex-col gap-0.5"
+      >
+        {props.runtimeModeOptions.map((option) => {
+          const OptionIcon = option.icon;
+          const description = option.disabledReason ?? option.description;
+          return (
+            <MenuPrimitive.RadioItem
+              key={option.mode}
+              value={option.mode}
+              disabled={option.disabledReason !== undefined}
+              label={option.label}
+              aria-label={option.label}
+              aria-describedby={`${descriptionId}-${option.mode}`}
+              closeOnClick
+              className={cn(
+                "group flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 text-left outline-none",
+                "data-disabled:cursor-not-allowed data-disabled:opacity-40",
+                "data-highlighted:bg-accent hover:bg-foreground/[0.06]",
+                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+              )}
+            >
+              <OptionIcon
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+              />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span className="truncate text-sm">{option.label}</span>
+                  {props.defaultRuntimeMode === option.mode ? (
+                    <span className="rounded-full bg-input/60 px-1.5 py-px text-[10px] text-muted-foreground">
+                      <T>From settings</T>
+                    </span>
+                  ) : null}
+                </span>
+                <span
+                  id={`${descriptionId}-${option.mode}`}
+                  className="mt-0.5 text-muted-foreground text-xs leading-4"
+                >
+                  {description}
+                </span>
+              </span>
+              <CheckIcon
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 opacity-0 group-data-checked:opacity-100"
+              />
+            </MenuPrimitive.RadioItem>
+          );
+        })}
+      </MenuPrimitive.RadioGroup>
+    </div>
+  );
+}
 
 /**
  * Permission modes as one horizontal toggle, with the shown mode named below.

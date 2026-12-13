@@ -319,7 +319,10 @@ function ModelPickerList({
           onScroll={updateScrollFades}
           onReady={updateScrollFades}
           className={cn(
-            "scrollbar-gutter-stable h-full overflow-x-hidden overscroll-y-contain py-1.5 [&::-webkit-scrollbar-track]:my-2",
+            // The bar stops short of the list's ends and its thumb keeps round caps.
+            "scrollbar-gutter-stable h-full overflow-x-hidden overscroll-y-contain py-1.5",
+            "[&::-webkit-scrollbar-track]:my-2 [&::-webkit-scrollbar-track]:rounded-full",
+            "[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-y-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-clip-padding",
             getVirtualizedScrollFadeClassName({
               top: showTopScrollFade,
               bottom: showBottomScrollFade,

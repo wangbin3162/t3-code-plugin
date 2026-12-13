@@ -130,6 +130,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
    */
   effortColumn?: ReactNode;
   footer?: ReactNode;
+  /** Rendered under the model list inside the same card, such as the effort slider. */
+  belowList?: ReactNode;
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
   const [uncontrolledIsMenuOpen, setUncontrolledIsMenuOpen] = useState(false);
@@ -227,12 +229,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const handleInstanceModelChange = (instanceId: ProviderInstanceId, model: string) => {
     if (props.disabled) return;
     props.onInstanceModelChange(instanceId, model);
-    if (!docked) {
+    // The panel under the list shows the new model's levels; keep it open so the level can be
+    // adjusted right after the pick.
+    if (!docked && props.belowList === undefined) {
       setIsMenuOpen(false);
       return;
     }
-    // The column renders the new model's levels on commit.
-    window.requestAnimationFrame(() => focusEffort("levels"));
+    // A docked column takes focus; the under-list panel leaves focus where the pick happened.
+    if (docked) window.requestAnimationFrame(() => focusEffort("levels"));
   };
 
   const shortcutLabel = props.keybindings
@@ -349,6 +353,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               : {}),
           }
         : {})}
+      {...(props.belowList !== undefined && !docked ? { listFooter: props.belowList } : {})}
     />
   );
 
@@ -482,9 +487,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         }}
         initialFocus={isCoarsePointer ? popupRef : searchInputRef}
         align={props.popupAlign ?? "start"}
-        // Docked, the popup opens above the composer and slides over it when that space is short,
+        // The composer's picker opens above it and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
-        {...(docked
+        {...(docked || props.isComposerOwned
           ? { side: "top" as const, collisionAvoidance: { side: "shift", align: "shift" } as const }
           : {})}
         className="before:hidden"

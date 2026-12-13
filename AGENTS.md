@@ -40,6 +40,11 @@ t3-fork/apps/web/         # 上游原版，只用于对比
 - 修改 `apps/custom-web/src/components/chat/ChatComposer.tsx`
 - 修改 `apps/custom-web/src/components/ChatView.tsx`
 - 修改 `apps/custom-web/package.json`（包名 `@t3tools/custom-web`）
+- 修改 `apps/custom-web/src/components/chat/ComposerModelEffort.tsx`（推理强度滑条与模型弹层底部面板）
+- 修改 `apps/custom-web/src/components/chat/ComposerFooterControls.tsx`（权限纵向菜单）
+- 修改 `apps/custom-web/src/components/chat/ProviderModelPicker.tsx`（列表下方插槽、输入框内向上展开）
+- 修改 `apps/custom-web/src/components/chat/ModelPickerContent.tsx`（模型列表滚动条两端样式）
+- 修改 `apps/custom-web/src/components/chat/ModelListRow.tsx`（模型名称字号）
 
 ## 日常修改：只改样式
 

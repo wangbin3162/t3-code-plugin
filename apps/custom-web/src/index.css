@@ -2019,6 +2019,24 @@ code {
   background: var(--app-scrollbar-thumb-hover);
 }
 
+/* Composer effort slider: star particles drift from the knob toward the low end. */
+@keyframes composer-effort-star-sweep {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+  }
+}
+
 /* Chat markdown rendering */
 
 .chat-markdown > :first-child {
