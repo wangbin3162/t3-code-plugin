@@ -1,0 +1,2 @@
+import{QD as e,vH as t}from"./diffRendering-Ctm6Ohjb.js";import{rr as n}from"./main-BUGLhT-J.js";import{n as r,t as i}from"./authRedirect-DUcUvEEF.js";var a=t();function o(){let t=(0,a.c)(2),o=n(),s;return t[0]===o?s=t[1]:(s={openAuthPrompt:()=>{o.status===`error`?r():o.openSignIn(i(window.location.href,e))}},t[0]=o,t[1]=s),s}export{o as t};
+//# sourceMappingURL=useT3ConnectAuthPrompt-DnAXvs5-.js.map
