@@ -4,7 +4,7 @@
 
 - 基线版本：`v0.1.17-nightly.20261212.6133`
 - 实现方式：自定义前端（Custom Frontend），不是 T3 插件
-- 源码位置：`t3-fork/apps/custom-web`（本地，不提交）
+- 源码位置：`apps/custom-web`（提交到仓库）
 - 构建产物：仓库根目录 `dist/`（提交）
 
 ## 为什么不是插件
@@ -22,10 +22,10 @@
 
 | 文件 | 改动 |
 | --- | --- |
-| `t3-fork/apps/custom-web/src/components/chat/ContextUsageRing.tsx` | 新增圆环组件（SVG） |
-| `t3-fork/apps/custom-web/src/components/chat/ComposerControlsBar.tsx` | 增加 `contextWindow` prop，并在控制行末尾渲染圆环 |
-| `t3-fork/apps/custom-web/src/components/chat/ChatComposer.tsx` | 增加 `contextWindow` prop，传给 `ComposerControlsBar` |
-| `t3-fork/apps/custom-web/src/components/ChatView.tsx` | 把已有的 `activeContextWindow` 传给 `ChatComposer` |
+| `apps/custom-web/src/components/chat/ContextUsageRing.tsx` | 新增圆环组件（SVG） |
+| `apps/custom-web/src/components/chat/ComposerControlsBar.tsx` | 增加 `contextWindow` prop，并在控制行末尾渲染圆环 |
+| `apps/custom-web/src/components/chat/ChatComposer.tsx` | 增加 `contextWindow` prop，传给 `ComposerControlsBar` |
+| `apps/custom-web/src/components/ChatView.tsx` | 把已有的 `activeContextWindow` 传给 `ChatComposer` |
 
 ## 数据来源与显示规则
 
@@ -43,6 +43,7 @@
 ## 构建
 
 ```sh
+rsync -a --delete --exclude node_modules --exclude dist apps/custom-web/ t3-fork/apps/custom-web/
 cd t3-fork
 vp i --prefer-offline -- --allow-unused-patches
 cd apps/custom-web
@@ -68,8 +69,8 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 ## 同步上游
 
 1. 在 `t3-fork` 里 fetch 新 tag 并切换。
-2. `diff -ru t3-fork/apps/web t3-fork/apps/custom-web`。
-3. 把需要的上游改动合并进 `t3-fork/apps/custom-web`。
+2. `diff -ru t3-fork/apps/web apps/custom-web`。
+3. 把需要的上游改动合并进 `apps/custom-web`。
 4. 重新构建并覆盖根目录 `dist/`。
 5. 更新本文件，提交 `dist/` 和文档的变化。
 
@@ -79,4 +80,4 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 - provider 不上报 `maxTokens` 时，圆环自动隐藏。
 - 新会话、没有 provider token 用量时，圆环不显示。
 - 移动端不加载自定义前端，因此移动端没有这个圆环。
-- `t3-fork/apps/custom-web` 不提交；仓库只保存构建产物和改动记录。
+- 根目录 `apps/custom-web` 被跟踪，`t3-fork` 不提交。

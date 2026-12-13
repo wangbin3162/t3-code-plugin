@@ -1,19 +1,22 @@
 # T3 Code 前端定制
 
-仓库只提交三样东西：
+仓库提交：
 
+- `apps/custom-web/`：自定义前端源码。
 - `dist/`：构建好的前端。
-- `AGENTS.md`：本文件。
-- `CONTEXT_USAGE_RING.md`：改动记录。
+- `AGENTS.md`、`CONTEXT_USAGE_RING.md`、`README.md`：说明和改动记录。
+- `.gitignore`、`LICENSE`、`TRADEMARK.md`。
 
-另外保留 `.gitignore`，以及上游要求的 `LICENSE`、`TRADEMARK.md`。
+`t3-fork/` 是本地上游 clone，不提交。构建时会把 `apps/custom-web` 同步进去。
 
-源码不在仓库里。上游 T3 Code 源码和修改副本都在本地 `t3-fork/`：
+## 目录
 
 ```text
-t3-fork/                 # 完整上游 clone（不提交）
-├── apps/web/            # 上游原版
-├── apps/custom-web/     # 从 apps/web 复制出来的修改副本
+apps/custom-web/         # 修改副本，提交到仓库
+dist/                    # 构建产物，提交到仓库
+t3-fork/                 # 完整上游 clone，不提交
+├── apps/web/            # 上游原版，用于对比
+├── apps/custom-web/     # 构建时从根目录同步进来的副本
 ├── packages/
 ├── scripts/
 └── ...
@@ -21,13 +24,22 @@ t3-fork/                 # 完整上游 clone（不提交）
 
 ## 改动位置
 
-只改 `t3-fork/apps/custom-web`。不要改 `t3-fork/apps/web`，后者用于对比上游。
+只改根目录的 `apps/custom-web`。不要改 `t3-fork/apps/web`，后者用于对比上游。
 
-`apps/custom-web` 的 `package.json` 名字是 `@t3tools/custom-web`，它是 `t3-fork` workspace 的一个成员，所以可以直接复用 monorepo 的 `packages/`、`scripts/`、`infra/` 等依赖。
+`apps/custom-web` 的 `package.json` 名字是 `@t3tools/custom-web`，同步到 `t3-fork` 后它是 workspace 成员，可以直接复用 monorepo 的 `packages/`、`scripts/`、`infra/` 等依赖。
+
+当前定制涉及的文件：
+
+- 新增 `apps/custom-web/src/components/chat/ContextUsageRing.tsx`
+- 修改 `apps/custom-web/src/components/chat/ComposerControlsBar.tsx`
+- 修改 `apps/custom-web/src/components/chat/ChatComposer.tsx`
+- 修改 `apps/custom-web/src/components/ChatView.tsx`
+- 修改 `apps/custom-web/package.json`（包名）
 
 ## 构建
 
 ```sh
+rsync -a --delete --exclude node_modules --exclude dist apps/custom-web/ t3-fork/apps/custom-web/
 cd t3-fork
 vp i --prefer-offline -- --allow-unused-patches
 cd apps/custom-web
@@ -35,7 +47,7 @@ vp build
 rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 ```
 
-最后一步把构建结果放到仓库根目录 `dist/`，并删除 source map。
+`rsync` 把根目录的源码同步到 clone；最后一步把构建结果写回根目录 `dist/`，并删除 source map。
 
 第一次在 `t3-fork` 里安装依赖会比较慢；之后有缓存。
 
@@ -59,27 +71,20 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 2. 对比：
 
    ```sh
-   diff -ru t3-fork/apps/web t3-fork/apps/custom-web
+   diff -ru t3-fork/apps/web apps/custom-web
    ```
 
-3. 只把需要的上游改动合并进 `t3-fork/apps/custom-web`。
+3. 只把需要的上游改动合并进根目录的 `apps/custom-web`。
 
 4. 重新构建，覆盖根目录 `dist/`。
 
-5. 更新 `CONTEXT_USAGE_RING.md`，提交 `dist/` 和文档的变化。
+5. 更新 `CONTEXT_USAGE_RING.md`。
+
+6. 提交 `apps/custom-web`、`dist/` 和文档的变化。
 
 ## 规则
 
-- 不提交 `t3-fork/`、`node_modules/`、`.env*`。
+- 只改根目录的 `apps/custom-web`。
+- 不提交 `t3-fork/`、`node_modules/`、`apps/custom-web/dist/`、`.env*`、`*.map`。
 - `dist/` 是故意提交的构建产物；每次改完都要重新构建并提交。
-- 不提交 `*.map`。
 - 上游代码风格和检查规则见 `t3-fork/AGENTS.md`。
-
-## 当前定制
-
-输入框下方控制行右侧的上下文用量圆环。
-
-- 新增：`t3-fork/apps/custom-web/src/components/chat/ContextUsageRing.tsx`
-- 接线：`ComposerControlsBar.tsx` → `ChatComposer.tsx` → `ChatView.tsx`
-- 数据：`ChatView.tsx` 的 `activeContextWindow`
-- 详情：`CONTEXT_USAGE_RING.md`

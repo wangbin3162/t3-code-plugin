@@ -1,4 +1,10 @@
-t3-fork/
+# Local upstream clone and build copy.
+/t3-fork/
+
 node_modules/
 .DS_Store
 *.log
+*.tsbuildinfo
+
+# Build output from the tracked source.
+/apps/custom-web/dist/
