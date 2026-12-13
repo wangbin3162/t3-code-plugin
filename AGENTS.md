@@ -2,52 +2,108 @@
 
 仓库提交：
 
-- `apps/custom-web/`：自定义前端源码。
+- `apps/custom-web/`：自定义前端源码，唯一修改源。
 - `dist/`：构建好的前端。
 - `AGENTS.md`、`CONTEXT_USAGE_RING.md`、`README.md`：说明和改动记录。
 - `.gitignore`、`LICENSE`、`TRADEMARK.md`。
 
-`t3-fork/` 是本地上游 clone，不提交。构建时会把 `apps/custom-web` 同步进去。
+`t3-fork/` 是本地上游 clone，不提交。
 
-## 目录
+## 目录与方向
 
 ```text
-apps/custom-web/         # 修改副本，提交到仓库
-dist/                    # 构建产物，提交到仓库
-t3-fork/                 # 完整上游 clone，不提交
-├── apps/web/            # 上游原版，用于对比
-├── apps/custom-web/     # 构建时从根目录同步进来的副本
-├── packages/
-├── scripts/
-└── ...
+apps/custom-web/          # 源码本体，提交到仓库
+        │
+        │ rsync（单向，构建前）
+        ▼
+t3-fork/apps/custom-web/   # 构建副本，临时，不提交
+        │
+        │ vp build
+        ▼
+dist/                     # 构建产物，提交到仓库
+
+t3-fork/apps/web/         # 上游原版，只用于对比
 ```
+
+关键规则：
+
+- `apps/custom-web` 是唯一源码；所有修改都在这里。
+- `t3-fork/apps/custom-web` 是构建时生成的一次性副本，不要改，下一次 `rsync` 会覆盖。
+- `t3-fork/apps/web` 是上游原版，只读，用于 `diff`。
 
 ## 改动位置
 
-只改根目录的 `apps/custom-web`。不要改 `t3-fork/apps/web`，后者用于对比上游。
-
-`apps/custom-web` 的 `package.json` 名字是 `@t3tools/custom-web`，同步到 `t3-fork` 后它是 workspace 成员，可以直接复用 monorepo 的 `packages/`、`scripts/`、`infra/` 等依赖。
-
-当前定制涉及的文件：
+当前定制涉及：
 
 - 新增 `apps/custom-web/src/components/chat/ContextUsageRing.tsx`
 - 修改 `apps/custom-web/src/components/chat/ComposerControlsBar.tsx`
 - 修改 `apps/custom-web/src/components/chat/ChatComposer.tsx`
 - 修改 `apps/custom-web/src/components/ChatView.tsx`
-- 修改 `apps/custom-web/package.json`（包名）
+- 修改 `apps/custom-web/package.json`（包名 `@t3tools/custom-web`）
 
-## 构建
+## 日常修改：只改样式
+
+不跟上游时，跳过更新和对比，直接构建：
 
 ```sh
-rsync -a --delete --exclude node_modules --exclude dist apps/custom-web/ t3-fork/apps/custom-web/
+# 1. 同步源码到构建目录
+rsync -a --delete --exclude node_modules --exclude dist \
+  apps/custom-web/ t3-fork/apps/custom-web/
+
+# 2. 安装（依赖没变可跳过）
 cd t3-fork
 vp i --prefer-offline -- --allow-unused-patches
+
+# 3. 构建
 cd apps/custom-web
 vp build
+
+# 4. 写回根目录 dist
 rsync -a --delete --exclude '*.map' dist/ ../../../dist/
+
+# 5. 提交并推送
+cd ../../..
+git add apps/custom-web dist
+git commit -m "feat(web): ..."
+git push
 ```
 
-`rsync` 把根目录的源码同步到 clone；最后一步把构建结果写回根目录 `dist/`，并删除 source map。
+## 完整流程：同步上游 + 修改 + 构建 + 提交
+
+```sh
+# 1. 更新上游参考
+cd t3-fork
+git fetch --depth 1 origin tag <新 tag>
+git switch --detach <新 tag>
+cd ..
+
+# 2. 对比上游和源码
+diff -ru t3-fork/apps/web apps/custom-web
+
+# 3. 把需要的上游变化合并进 apps/custom-web
+
+# 4. 同步源码到构建目录
+rsync -a --delete --exclude node_modules --exclude dist \
+  apps/custom-web/ t3-fork/apps/custom-web/
+
+# 5. 安装
+cd t3-fork
+vp i --prefer-offline -- --allow-unused-patches
+
+# 6. 构建
+cd apps/custom-web
+vp build
+
+# 7. 写回根目录 dist
+rsync -a --delete --exclude '*.map' dist/ ../../../dist/
+
+# 8. 更新改动记录并提交推送
+cd ../../..
+# 更新 CONTEXT_USAGE_RING.md
+git add apps/custom-web dist AGENTS.md CONTEXT_USAGE_RING.md README.md .gitignore
+git commit -m "feat(web): ..."
+git push
+```
 
 第一次在 `t3-fork` 里安装依赖会比较慢；之后有缓存。
 
@@ -57,30 +113,6 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 2. `View → Use Custom Frontend…`。
 3. 填绝对路径：`/Users/wangbin/workspace/my-projects/t3-code-plugin/dist`。
 4. 回退：`View → Restore Bundled Frontend`。
-
-## 同步上游
-
-1. 更新 `t3-fork`：
-
-   ```sh
-   cd t3-fork
-   git fetch --depth 1 origin tag <新 tag>
-   git switch --detach <新 tag>
-   ```
-
-2. 对比：
-
-   ```sh
-   diff -ru t3-fork/apps/web apps/custom-web
-   ```
-
-3. 只把需要的上游改动合并进根目录的 `apps/custom-web`。
-
-4. 重新构建，覆盖根目录 `dist/`。
-
-5. 更新 `CONTEXT_USAGE_RING.md`。
-
-6. 提交 `apps/custom-web`、`dist/` 和文档的变化。
 
 ## 规则
 

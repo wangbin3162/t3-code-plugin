@@ -1,38 +1,74 @@
-# T3 Code custom web frontend
+# T3 Code 自定义前端
 
-A custom T3 Code web frontend with a context usage ring in the composer controls row.
+在 T3 Code 输入框下方控制行右侧显示上下文用量圆环。
 
-## What is in the repository
+## 仓库内容
 
-- `dist/` — the built frontend, committed so the T3 Code desktop app can load it directly.
-- `apps/custom-web/` — the customized frontend source, tracked in this repository.
-- `t3-fork/` — the local upstream T3 Code clone. It is not committed; the build syncs `apps/custom-web` into it.
-- `AGENTS.md` — build, load, and upstream sync instructions.
-- `CONTEXT_USAGE_RING.md` — what changed and why.
-- `LICENSE`, `TRADEMARK.md` — upstream license and trademark notice.
+- `apps/custom-web/`：自定义前端源码，**所有修改都在这里**。
+- `dist/`：构建好的前端，直接给 T3 Code 桌面 app 加载。
+- `t3-fork/`：本地上游 T3 Code clone，不提交；只提供依赖和对比基准。
+- `AGENTS.md`：完整工作流。
+- `CONTEXT_USAGE_RING.md`：改动记录。
+- `LICENSE`、`TRADEMARK.md`：上游许可和商标声明。
 
-## Build
+## 数据流
+
+```text
+apps/custom-web  ──rsync──▶  t3-fork/apps/custom-web  ──vp build──▶  dist
+      ▲                                                              │
+      └──────────────────── 修改源 ──────────────────────────────────┘
+```
+
+`t3-fork/apps/custom-web` 是构建时生成的一次性副本，不要改。
+
+## 如何使用
+
+### 1. 修改样式
+
+只改 `apps/custom-web`，不要改 `t3-fork/apps/custom-web`。
+
+### 2. 构建并写回 `dist`
 
 ```sh
-rsync -a --delete --exclude node_modules --exclude dist apps/custom-web/ t3-fork/apps/custom-web/
+rsync -a --delete --exclude node_modules --exclude dist \
+  apps/custom-web/ t3-fork/apps/custom-web/
+
 cd t3-fork
 vp i --prefer-offline -- --allow-unused-patches
 cd apps/custom-web
 vp build
+
 rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 ```
 
-The first three steps copy the tracked source into the local upstream clone, install its workspace dependencies, and build. The last step writes the result to this repository's `dist/`.
+如果依赖没变，可以跳过 `vp i`。
 
-## Load it
+### 3. 在桌面 app 中加载
 
-1. Keep the installed T3 Code desktop app running.
-2. Open `View → Use Custom Frontend…`.
-3. Enter the absolute path to this repository's `dist/`.
-4. Use `View → Restore Bundled Frontend` to switch back.
+1. 保持 T3 Code 桌面 app 运行。
+2. 打开 `View → Use Custom Frontend…`。
+3. 填入本仓库 `dist/` 的绝对路径。
+4. 回退：`View → Restore Bundled Frontend`。
 
-## Upstream
+### 4. 提交并推送
 
-Update the local `t3-fork` clone to a new tag, compare `t3-fork/apps/web` with `apps/custom-web`, merge only the needed changes into `apps/custom-web`, then rebuild `dist/`. See [AGENTS.md](./AGENTS.md) for the exact steps.
+```sh
+git add apps/custom-web dist AGENTS.md CONTEXT_USAGE_RING.md README.md .gitignore
+git commit -m "feat(web): ..."
+git push
+```
 
-T3 Code is MIT licensed. See [LICENSE](./LICENSE) and [TRADEMARK.md](./TRADEMARK.md).
+## 同步上游
+
+```sh
+cd t3-fork
+git fetch --depth 1 origin tag <新 tag>
+git switch --detach <新 tag>
+cd ..
+
+diff -ru t3-fork/apps/web apps/custom-web
+```
+
+把需要的上游变化合并进 `apps/custom-web`，然后按上面的「构建并写回 `dist`」重新构建。详细步骤见 [AGENTS.md](./AGENTS.md)。
+
+T3 Code 使用 MIT 许可，见 [LICENSE](./LICENSE) 和 [TRADEMARK.md](./TRADEMARK.md)。
