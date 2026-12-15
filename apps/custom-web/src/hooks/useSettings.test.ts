@@ -14,6 +14,7 @@ vi.mock("~/localApi", () => ({
 import {
   __resetClientSettingsPersistenceForTests,
   __setClientSettingsForTests,
+  CUSTOM_DEFAULT_CLIENT_SETTINGS,
   ensureClientSettingsHydrated,
   getClientSettings,
   mergeEnvironmentSettings,
@@ -35,7 +36,7 @@ afterEach(() => {
 
 describe("client settings hydration", () => {
   const savedSettings = {
-    ...DEFAULT_CLIENT_SETTINGS,
+    ...CUSTOM_DEFAULT_CLIENT_SETTINGS,
     timestampFormat: "12-hour" as const,
     favorites: [{ provider: ProviderInstanceId.make("codex_work"), model: "gpt-5.6" }],
   };
@@ -54,7 +55,7 @@ describe("client settings hydration", () => {
       setModelFavorites: [{ provider, model: "new", favorite: true }],
       setModelsHidden: [{ provider, model: "new", hidden: true }],
     });
-    expect(getClientSettings()).toBe(DEFAULT_CLIENT_SETTINGS);
+    expect(getClientSettings()).toBe(CUSTOM_DEFAULT_CLIENT_SETTINGS);
     finishRead({
       ...savedSettings,
       providerModelPreferences: {
@@ -78,7 +79,7 @@ describe("client settings hydration", () => {
 
     await expect(persistClientSettingsUpdate(complete)).rejects.toBe(failure);
     expect(persistenceMocks.setClientSettings).not.toHaveBeenCalled();
-    expect(getClientSettings()).toBe(DEFAULT_CLIENT_SETTINGS);
+    expect(getClientSettings()).toBe(CUSTOM_DEFAULT_CLIENT_SETTINGS);
 
     const completedSettings = { ...savedSettings, onboardingCompletedAt };
     await expect(persistClientSettingsUpdate(complete)).resolves.toEqual(completedSettings);
@@ -102,13 +103,24 @@ describe("client settings hydration", () => {
 
     const hydration = ensureClientSettingsHydrated();
     persistClientSettingsPatch({ wordWrap: false });
-    expect(getClientSettings()).toBe(DEFAULT_CLIENT_SETTINGS);
+    expect(getClientSettings()).toBe(CUSTOM_DEFAULT_CLIENT_SETTINGS);
     expect(persistenceMocks.setClientSettings).not.toHaveBeenCalled();
 
     finishRead(savedSettings);
     await hydration;
     await expect(persisted).resolves.toEqual({ ...savedSettings, wordWrap: false });
     expect(persistenceMocks.getClientSettings).toHaveBeenCalledOnce();
+  });
+
+  it("keeps project folders and manual project order when saved settings hold the upstream defaults", async () => {
+    persistenceMocks.getClientSettings.mockResolvedValueOnce({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
+      sidebarProjectSortOrder: "updated_at",
+    });
+    await ensureClientSettingsHydrated();
+    expect(getClientSettings().boringSidebarEnabled).toBe(true);
+    expect(getClientSettings().sidebarProjectSortOrder).toBe("manual");
   });
 });
 
@@ -147,7 +159,10 @@ describe("persistClientSettingsPatch", () => {
     vi.stubGlobal("window", new EventTarget());
     try {
       await ensureClientSettingsHydrated();
-      const otherTabSettings = { ...DEFAULT_CLIENT_SETTINGS, timestampFormat: "12-hour" as const };
+      const otherTabSettings = {
+        ...CUSTOM_DEFAULT_CLIENT_SETTINGS,
+        timestampFormat: "12-hour" as const,
+      };
       persistenceMocks.getClientSettings.mockResolvedValue(otherTabSettings);
       window.dispatchEvent(
         Object.assign(new Event("storage"), { key: "t3code:client-settings:v1" }),

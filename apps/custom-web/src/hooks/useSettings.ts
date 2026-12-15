@@ -70,10 +70,35 @@ const CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE = "[CLIENT_SETTINGS]";
 
 type UnifiedSettingsPatch = ServerSettingsPatch & ClientSettingsPatch;
 
+/**
+ * Custom frontend defaults: the sidebar groups threads into project folders and keeps projects in
+ * the order dragged by hand. Saved settings that still hold the upstream defaults do not turn
+ * either one off.
+ */
+export const CUSTOM_DEFAULT_CLIENT_SETTINGS: ClientSettings = {
+  ...DEFAULT_CLIENT_SETTINGS,
+  boringSidebarEnabled: true,
+  sidebarProjectSortOrder: "manual",
+};
+
+function withCustomSidebarSettings(settings: ClientSettings): ClientSettings {
+  if (settings.boringSidebarEnabled && settings.sidebarProjectSortOrder === "manual") {
+    return settings;
+  }
+  return {
+    ...settings,
+    boringSidebarEnabled: true,
+    sidebarProjectSortOrder: "manual",
+  };
+}
+
+/** Tests that simulate another sidebar mode through `__setClientSettingsForTests` turn this off. */
+let customSidebarSettingsEnforced = true;
+
 const clientSettingsListeners = new Set<() => void>();
 const clientSettingsHydrationListeners = new Set<() => void>();
 type ClientSettingsHydrationStatus = "pending" | "ready" | "failed" | "retrying";
-let clientSettingsSnapshot = DEFAULT_CLIENT_SETTINGS;
+let clientSettingsSnapshot = CUSTOM_DEFAULT_CLIENT_SETTINGS;
 let clientSettingsHydrationStatus: ClientSettingsHydrationStatus = "pending";
 let clientSettingsHydrationPromise: Promise<void> | null = null;
 let clientSettingsHydrationGeneration = 0;
@@ -98,7 +123,9 @@ function getClientSettingsSnapshot(): ClientSettings {
 }
 
 function replaceClientSettingsSnapshot(settings: ClientSettings): void {
-  clientSettingsSnapshot = settings;
+  clientSettingsSnapshot = customSidebarSettingsEnforced
+    ? withCustomSidebarSettings(settings)
+    : settings;
   emitClientSettingsChange();
 }
 
@@ -155,7 +182,10 @@ async function hydrateClientSettings(): Promise<void> {
         return;
       }
       if (persistedSettings) {
-        replaceClientSettingsSnapshot({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
+        replaceClientSettingsSnapshot({
+          ...CUSTOM_DEFAULT_CLIENT_SETTINGS,
+          ...persistedSettings,
+        });
       }
       unsubscribeOtherTabClientSettings ??= subscribeBrowserClientSettingsWrites(
         refreshClientSettingsFromOtherTab,
@@ -187,7 +217,10 @@ function refreshClientSettingsFromOtherTab(): void {
   void enqueueClientSettingsPersistence(async () => {
     const persistedSettings = await ensureLocalApi().persistence.getClientSettings();
     if (persistedSettings) {
-      replaceClientSettingsSnapshot({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
+      replaceClientSettingsSnapshot({
+        ...CUSTOM_DEFAULT_CLIENT_SETTINGS,
+        ...persistedSettings,
+      });
     }
   }).catch((error) => {
     console.error(`${CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE} refresh failed`, {
@@ -318,7 +351,7 @@ export function useClientSettingsHydrationStatus(): ClientSettingsHydrationStatu
   );
 }
 
-const getDefaultClientSettings = () => DEFAULT_CLIENT_SETTINGS;
+const getDefaultClientSettings = () => CUSTOM_DEFAULT_CLIENT_SETTINGS;
 const selectWholeClientSettings = (settings: ClientSettings) => settings;
 
 /** Structurally equal selections retain their reference and skip rendering. */
@@ -808,7 +841,8 @@ export function updateClientSettings(patch: ClientSettingsPatch): Promise<void> 
 
 export function __resetClientSettingsPersistenceForTests(): void {
   clientSettingsHydrationGeneration += 1;
-  clientSettingsSnapshot = DEFAULT_CLIENT_SETTINGS;
+  clientSettingsSnapshot = CUSTOM_DEFAULT_CLIENT_SETTINGS;
+  customSidebarSettingsEnforced = true;
   clientSettingsHydrationStatus = "pending";
   clientSettingsHydrationPromise = null;
   clientSettingsPersistenceQueue = Promise.resolve();
@@ -822,6 +856,7 @@ export function __resetClientSettingsPersistenceForTests(): void {
 export function __setClientSettingsForTests(settings: ClientSettings): void {
   clientSettingsHydrationGeneration += 1;
   clientSettingsSnapshot = settings;
+  customSidebarSettingsEnforced = false;
   clientSettingsHydrationStatus = "ready";
   clientSettingsHydrationPromise = null;
 }

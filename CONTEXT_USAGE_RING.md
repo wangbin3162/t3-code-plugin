@@ -96,6 +96,15 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 - 模型不可用或 prompt 里的 `ultrathink` 锁定时滑条禁用。
 - 速度（Fast / Ultracode）跟在滑条下方，不随权限模式移动。
 
+## 侧边栏默认分组与手动排序
+
+自定义前端让侧边栏始终按项目文件夹分组（`boringSidebarEnabled: true`），并始终使用手动项目排序（`sidebarProjectSortOrder: "manual"`，可拖拽）。
+
+- 定义在 `apps/custom-web/src/hooks/useSettings.ts` 的 `CUSTOM_DEFAULT_CLIENT_SETTINGS` 和 `withCustomSidebarSettings`：无论初始快照、读取持久化设置还是修改设置后，这两个值都会被强制为分组 + 手动排序，所以保存过的上游默认值（Labs 简洁侧边栏关闭、项目顺序按活动时间）不会让界面退回平铺列表。
+- 测试里 `__setClientSettingsForTests` 会关闭这个强制，以便继续模拟其他侧边栏模式。
+- 项目顺序保存在 `uiStateStore` 的 `projectOrder`（localStorage `t3code:ui-state:v1`），拖动项目文件夹后写入。
+- 设置页里"项目顺序"的默认比较和重置也改用这个默认值（`SettingsPanels.tsx`）。
+
 ## 同步上游
 
 1. 在 `t3-fork` 里 fetch 新 tag 并切换。

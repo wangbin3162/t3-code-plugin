@@ -45,6 +45,8 @@ t3-fork/apps/web/         # 上游原版，只用于对比
 - 修改 `apps/custom-web/src/components/chat/ProviderModelPicker.tsx`（列表下方插槽、输入框内向上展开）
 - 修改 `apps/custom-web/src/components/chat/ModelPickerContent.tsx`（模型列表滚动条两端样式）
 - 修改 `apps/custom-web/src/components/chat/ModelListRow.tsx`（模型名称字号）
+- 修改 `apps/custom-web/src/hooks/useSettings.ts`（默认开启按项目分组的侧边栏与项目手动排序）
+- 修改 `apps/custom-web/src/components/settings/SettingsPanels.tsx`（项目排序的默认值与重置）
 
 ## 日常修改：只改样式
 
