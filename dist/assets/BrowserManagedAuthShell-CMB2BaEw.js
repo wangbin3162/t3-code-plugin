@@ -1,2 +1,0 @@
-import{i as e}from"./rolldown-runtime-9C0vUP4u.js";import{Hz as t,Qz as n}from"./diffRendering-D1Z7OJMd.js";import{Zn as r}from"./main-BpUrLi4T.js";import{n as i,t as a}from"./clerkAppearance-CLkymRu2.js";var o=t(),s=e(n(),1);function c(e){let t=(0,o.c)(5),{publishableKey:n,children:c}=e,l;t[0]===c?l=t[1]:(l=(0,s.jsx)(i,{children:c}),t[0]=c,t[1]=l);let u;return t[2]!==n||t[3]!==l?(u=(0,s.jsx)(r,{appearance:a,publishableKey:n,children:l}),t[2]=n,t[3]=l,t[4]=u):u=t[4],u}export{c as default};
-//# sourceMappingURL=BrowserManagedAuthShell-CMB2BaEw.js.map

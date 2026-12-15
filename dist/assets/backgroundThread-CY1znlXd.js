@@ -1,0 +1,2 @@
+import{i as e}from"./rolldown-runtime-9C0vUP4u.js";import{zB as t}from"./ownerWindow-BH3cny5A.js";var n=e(t(),1),r=(0,n.createContext)(!1),i=(0,n.createContext)(!1);export{i as n,r as t};
+//# sourceMappingURL=backgroundThread-CY1znlXd.js.map
