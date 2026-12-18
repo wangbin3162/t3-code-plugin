@@ -2,7 +2,7 @@
 
 在 T3 Code 输入框下方的控制行右侧显示当前会话的上下文用量圆环。
 
-- 基线版本：`v0.1.17-nightly.20261214.6235`
+- 基线版本：`v0.1.17-nightly.20261218.6399`
 - 实现方式：自定义前端（Custom Frontend），不是 T3 插件
 - 源码位置：`apps/custom-web`（提交到仓库）
 - 构建产物：仓库根目录 `dist/`（提交）
@@ -118,6 +118,7 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 - `v0.1.17-nightly.20261212.6133` → `v0.1.17-nightly.20261213.6145`：上游 73 个前端文件更新，没有触及本定制的 8 个文件，补丁可直接应用，无冲突。
 - `v0.1.17-nightly.20261213.6145` → `v0.1.17-nightly.20261213.6158`：上游 50 个前端文件更新，同样没有触及本定制文件；新增两个 micromark 补丁依赖，已重新安装。
 - `v0.1.17-nightly.20261213.6158` → `v0.1.17-nightly.20261214.6235`：上游 344 个前端文件有变化。上游改了 `ChatView.tsx`、`ChatComposer.tsx`、`ComposerFooterControls.tsx`、`ComposerModelEffort.tsx`、`index.css`，三向合并均无冲突；其余上游文件直接同步。
+- `v0.1.17-nightly.20261214.6235` → `v0.1.17-nightly.20261218.6399`：上游 846 个前端文件有变化，并改动了多个定制文件。`ChatComposer.tsx`、`ComposerModelEffort.tsx` 仅 import 行冲突，已手工合并；其余定制文件三向合并无冲突。
 
 ## 已知限制
 

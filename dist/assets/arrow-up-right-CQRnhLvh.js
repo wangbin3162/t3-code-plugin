@@ -1,2 +1,0 @@
-import{Vm as e}from"./ownerWindow-Cgl-hBty.js";var t=e(`arrow-up-right`,[[`path`,{d:`M7 7h10v10`,key:`1tivn9`}],[`path`,{d:`M7 17 17 7`,key:`1vkiza`}]]);export{t};
-//# sourceMappingURL=arrow-up-right-CQRnhLvh.js.map

@@ -1,0 +1,2 @@
+import{i as e}from"./rolldown-runtime-9C0vUP4u.js";import{BV as t,tV as n}from"./ownerWindow-CjK0QYZe.js";import{Sw as r}from"./PierreEntryIcon-DWKwl7m6.js";import{i}from"./main-BZNCcfEd.js";var a=n(),o=e(t()),s=function(){let e=(0,a.c)(2),t=i.useParams(),n;return e[0]===t?n=e[1]:(n=(0,o.jsx)(r,{to:`/$environmentId/$threadId`,params:t,search:!0,replace:!0}),e[0]=t,e[1]=n),n};export{s as component};
+//# sourceMappingURL=threads._environmentId._threadId-CCQ6zyTd.js.map
