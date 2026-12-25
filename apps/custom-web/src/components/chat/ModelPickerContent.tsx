@@ -29,6 +29,8 @@ import {
 } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { ModelListRow } from "./ModelListRow";
+import { limitTone } from "./ThreadDetailsUsage.logic";
+import { useLimitReader } from "./useLimitReader";
 import { ModelPickerSidebar } from "./ModelPickerSidebar";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import { getProviderStatusMessage, hasProviderSetup } from "./ProviderStatusBanner";
@@ -378,8 +380,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   /** Closes the list column, inside the popup's fixed height. */
   listFooter?: ReactNode;
   onAddProvider?: () => void;
+  /** Shows each model's tightest usage limit, as the thread details panel reads it. */
+  showLimits?: boolean;
 }) {
   const gt = useGT();
+  const limits = useLimitReader(props.showLimits ? props.environmentId : null);
   const messages = useMessages();
   const locale = useLocale();
   const {
@@ -915,6 +920,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     modelJumpLabelByKey,
     activeModelKey,
     selectedModelKeySet,
+    limits,
   };
 
   const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -1232,6 +1238,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 }
                 const disabledReason =
                   getModelDisabledReason?.(model.instanceId, model.slug) ?? null;
+                const limit = limits.read(model.instanceId, model.slug);
                 return (
                   <ModelListRow
                     key={modelKey}
@@ -1258,6 +1265,15 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     unavailable={model.isUnavailable === true}
                     jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
                     disabledReason={disabledReason}
+                    limit={limit ? `${limit.displayed}%` : null}
+                    limitLabel={
+                      limit
+                        ? limits.showUsed
+                          ? gt`${{ used: limit.displayed }}% used`
+                          : gt`${{ left: limit.displayed }}% left`
+                        : null
+                    }
+                    limitTone={limit ? limitTone(limit.left, false) : null}
                     onToggleFavorite={toggleFavorite}
                   />
                 );

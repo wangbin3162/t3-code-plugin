@@ -25,7 +25,8 @@ import {
 } from "./chat/threadSubagentsPanel.logic";
 import { NodeId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { resolveThreadErrorBanner } from "./ChatView.logic";
+import { resolveThreadErrorBanner, threadErrorHasTimelineRow } from "./ChatView.logic";
+import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/shell";
 import { ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
 import { deriveProviderInstanceEntries } from "../providerInstances";
 import { ensureInlineContextReferences } from "../lib/composerContextReferences";
@@ -1047,6 +1048,60 @@ describe("resolveThreadErrorBanner", () => {
     },
   ])("$name", ({ input, expected }) => {
     expect(resolveThreadErrorBanner(input)).toEqual(expected);
+  });
+});
+
+describe("threadErrorHasTimelineRow", () => {
+  const errorRow = (
+    id: string,
+    message: string,
+    status: "failed" | "completed" = "failed",
+  ): ThreadStructureVisibleTurnItem =>
+    ({
+      item: {
+        id: TurnItemId.make(id),
+        type: "error",
+        status,
+        failure: { message },
+      },
+    }) as unknown as ThreadStructureVisibleTurnItem;
+
+  it("matches only the failed row named by source with the same message", () => {
+    const rows = [errorRow("item-1", "stream disconnected")];
+    expect(
+      threadErrorHasTimelineRow({
+        error: "stream disconnected",
+        source: "item-1@2026-12-25T10:00:00.000Z",
+        rows,
+      }),
+    ).toBe(true);
+    // Same words from another turn must not hide the current error banner.
+    expect(
+      threadErrorHasTimelineRow({
+        error: "stream disconnected",
+        source: "item-2@2026-12-25T11:00:00.000Z",
+        rows,
+      }),
+    ).toBe(false);
+    expect(
+      threadErrorHasTimelineRow({
+        error: "different error",
+        source: "item-1@2026-12-25T10:00:00.000Z",
+        rows,
+      }),
+    ).toBe(false);
+  });
+
+  it("returns false without a source or for non-failed error items", () => {
+    const rows = [errorRow("item-1", "boom"), errorRow("item-2", "boom", "completed")];
+    expect(threadErrorHasTimelineRow({ error: "boom", source: null, rows })).toBe(false);
+    expect(
+      threadErrorHasTimelineRow({
+        error: "boom",
+        source: "item-2@2026-12-25T10:00:00.000Z",
+        rows,
+      }),
+    ).toBe(false);
   });
 });
 

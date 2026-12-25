@@ -50,6 +50,7 @@ import {
   isThreadEnvironmentLocked,
   resolveDraftHeroState,
   resolveThreadErrorBanner,
+  threadErrorHasTimelineRow,
 } from "./ChatView.logic";
 import { useQueuedRunEdit } from "./chat/useQueuedRunEdit";
 import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
@@ -404,6 +405,8 @@ import {
 } from "./chat/ProviderStatusBanner";
 import {
   getThreadErrorBannerKey,
+  getThreadErrorBannerMessage,
+  isChatGptLimitCode,
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
 } from "./chat/ThreadErrorBanner";
@@ -1429,6 +1432,26 @@ export default function ChatView(props: ChatViewProps) {
   const missingPath = missingWorkspacePath(serverRuntime?.lastError);
   const workspaceError =
     missingPath !== undefined || serverRuntime?.lastErrorCode === WORKSPACE_MISSING_ERROR_CODE;
+  // The missing workspace warning and a failed turn's own row already state their errors in the
+  // timeline; keep the floating banner only for errors the timeline does not show (or ChatGPT limits).
+  const pendingBannerThreadError =
+    workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError;
+  const threadErrorInTimeline =
+    pendingBannerThreadError !== null &&
+    threadErrorHasTimelineRow({
+      error: pendingBannerThreadError,
+      source: threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorSource ?? null) : null,
+      rows: serverVisibleTurnItems,
+    })
+      ? pendingBannerThreadError
+      : null;
+  const bannerThreadError =
+    threadErrorInTimeline !== null &&
+    !isChatGptLimitCode(
+      threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null,
+    )
+      ? null
+      : pendingBannerThreadError;
   const workspaceRecovery = useEnvironmentQuery(
     isServerThread && workspacePath !== undefined && missingPath === workspacePath
       ? filesystemEnvironment.workspaceRecovery({
@@ -2171,7 +2194,7 @@ export default function ChatView(props: ChatViewProps) {
   )
     ? activeProviderStatus
     : null;
-  const hasTimelineTopBanner = Boolean(timelineThreadError) || visibleProviderStatus !== null;
+  const hasTimelineTopBanner = Boolean(bannerThreadError) || visibleProviderStatus !== null;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadWorktreePath = activeThread?.worktreePath ?? null;
   const activeWorkspaceRoot = activeThreadWorktreePath ?? activeProjectCwd ?? undefined;
@@ -4201,15 +4224,19 @@ export default function ChatView(props: ChatViewProps) {
           >
             <ThreadFind stepRef={findStepRef} onClose={focusComposerStable} />
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
+            {threadErrorInTimeline ? (
+              // The timeline's own row shows it; this speaks it when it lands.
+              <div key={threadErrorBannerKey} role="alert" className="sr-only">
+                {getThreadErrorBannerMessage(threadErrorInTimeline)}
+              </div>
+            ) : null}
             <ChatBannerLane
               environmentId={activeThread.environmentId}
               providerStatus={visibleProviderStatus}
               providerStatusDismissalKey={providerStatusDismissalKey}
               onOpenProviderSetup={openProviderSetupStable}
               threadId={activeThread.id}
-              threadError={
-                workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
-              }
+              threadError={bannerThreadError}
               threadErrorClass={
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
               }

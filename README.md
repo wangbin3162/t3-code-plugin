@@ -1,6 +1,22 @@
 # T3 Code 自定义前端
 
-T3 Code 输入框控制区的自定义：左侧放模型与推理强度滑条，右侧放上下文用量圆环和权限模式；圆环右侧紧邻权限模式，发送按钮在最后。侧边栏默认按项目分组（项目文件夹），项目顺序默认手动，可直接拖拽排序。
+T3 Code 输入框控制区的自定义：左侧放模型与推理强度滑条（模型弹层内显示各模型额度与当前模型剩余/重置时间），右侧放上下文用量圆环和权限模式；圆环右侧紧邻权限模式，发送按钮在最后。侧边栏默认按项目分组（项目文件夹），项目顺序默认手动，可直接拖拽排序。时间线已经展示的线程错误不再重复弹出浮动横幅。
+
+## 一键构建发布与热重载
+
+桌面端 `View → Use Custom Frontend…` 已指向本仓库 `dist/` 时：
+
+```sh
+./scripts/publish.sh
+```
+
+脚本执行 rsync 同步、`vp build`，然后把新构建原子写入 `dist/`（先写其他资源并清理旧 chunk，最后原子替换并 `touch index.html`）。T3 Code 桌面端原生监听 `index.html` 变化并自动 `forceReload`，无需手动刷新或重选目录。
+
+- 回滚上一版：`./scripts/publish.sh --rollback`（同样自动热重载）
+- 跳过构建直接发布已有产物：`./scripts/publish.sh --skip-build`
+- 发布到指定目录：`./scripts/publish.sh --dest /path/to/dir`
+
+发布快照与版本元数据保存在 `~/.local/share/t3-code-plugin-publish/`（可用环境变量 `T3_PUBLISH_STATE_DIR` 覆盖）。
 
 ## 仓库内容
 

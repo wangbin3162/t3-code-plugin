@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { poolSources, resolveThreadDetailsLimits } from "./ThreadDetailsUsage.logic";
+import { poolSources, resolveThreadDetailsLimits, tightestLimit } from "./ThreadDetailsUsage.logic";
 
 const now = Date.parse("2026-10-30T12:00:00.000Z");
 const checkedAt = "2026-10-30T11:59:00.000Z";
@@ -123,5 +123,85 @@ describe("resolveThreadDetailsLimits", () => {
       kind: "pool",
       rows: [{ label: "Session", left: 70, accounts: 1, from: { hubs: ["Hub"], signedIn: false } }],
     });
+  });
+});
+
+describe("tightestLimit", () => {
+  const windowsWithScoped: ServerProviderUsageLimits = {
+    checkedAt,
+    windows: [
+      {
+        id: "five_hour",
+        kind: "session",
+        label: "Session",
+        usedPercent: 75,
+        windowDurationMins: 300,
+        resetsAt: "2026-10-30T13:17:00.000Z",
+      },
+      {
+        id: "weekly",
+        kind: "weekly",
+        label: "Weekly",
+        usedPercent: 80,
+        windowDurationMins: 10080,
+        resetsAt: "2026-11-05T13:17:00.000Z",
+      },
+      {
+        id: "fable_only",
+        kind: "weekly",
+        label: "Fable weekly",
+        modelIds: ["claude-fable-5"],
+        usedPercent: 98,
+        resetsAt: "2026-11-05T13:17:00.000Z",
+      },
+    ],
+  };
+
+  it("picks the lowest general window and only counts windows that apply to the model", () => {
+    const providers = [claudeInstance(windowsWithScoped)];
+    const general = tightestLimit(instanceId, "claude-sonnet-4", providers, [], now, false);
+    expect(general).toMatchObject({ left: 20, displayed: 20, tone: "warning" });
+    expect(general?.window.label).toBe("Weekly");
+
+    const fable = tightestLimit(instanceId, "claude-fable-5", providers, [], now, false);
+    expect(fable).toMatchObject({ left: 2, displayed: 2, tone: "error" });
+    expect(fable?.window.label).toBe("Fable weekly");
+
+    const showUsed = tightestLimit(instanceId, "claude-sonnet-4", providers, [], now, true);
+    expect(showUsed?.displayed).toBe(80);
+  });
+
+  it("keeps Antigravity's 3p- bucket off Gemini models and its Gemini bucket off Claude models", () => {
+    const agy = ProviderDriverKind.make("antigravity");
+    const provider: ServerProvider = {
+      ...claudeInstance({
+        checkedAt,
+        windows: [
+          {
+            id: "gemini-weekly",
+            kind: "weekly",
+            label: "Gemini weekly",
+            usedPercent: 10,
+            resetsAt: "2026-11-05T13:17:00.000Z",
+          },
+          {
+            id: "3p-weekly",
+            kind: "weekly",
+            label: "Claude and GPT weekly",
+            usedPercent: 95,
+            resetsAt: "2026-11-05T13:17:00.000Z",
+          },
+        ],
+      }),
+      driver: agy,
+      instanceId: ProviderInstanceId.make("antigravity"),
+    };
+    const providers = [provider];
+    expect(
+      tightestLimit(provider.instanceId, "gemini-3-pro", providers, [], now, false)?.window.id,
+    ).toBe("gemini-weekly");
+    expect(
+      tightestLimit(provider.instanceId, "claude-opus-4", providers, [], now, false)?.window.id,
+    ).toBe("3p-weekly");
   });
 });

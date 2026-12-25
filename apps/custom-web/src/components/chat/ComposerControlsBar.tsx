@@ -194,6 +194,7 @@ export function ComposerControlsBar(props: {
       triggerDetail={effort.detail}
       triggerShortcuts="composer.effort"
       belowList={traitsInput ? <ComposerEffortPanel traits={traitsInput} /> : undefined}
+      showLimits
       terminalOpen={terminalOpen}
       open={modelPickerOpen}
       instanceIndicatorBackground={

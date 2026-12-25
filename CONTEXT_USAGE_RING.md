@@ -105,6 +105,31 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 - 项目顺序保存在 `uiStateStore` 的 `projectOrder`（localStorage `t3code:ui-state:v1`），拖动项目文件夹后写入。
 - 设置页里"项目顺序"的默认比较和重置也改用这个默认值（`SettingsPanels.tsx`）。
 
+## 模型弹层额度显示
+
+输入框模型选择弹层（`showLimits`，不影响设置页里的模型选择器）现在显示 provider 限额：
+
+- 每个模型行右侧显示该模型最紧限额窗口的百分比（默认 `xx%` 剩余；跟随 `usageLimitsShowUsed` 设置显示已用百分比），`<=10%` 剩余显示 error 色、`<=20%` 显示 warning 色。
+- 滑条面板下方显示当前选中模型的限额行：窗口名、`剩余/已用百分比` 和距离重置的倒计时（如 `Weekly 39% left · resets in 2d 4h`）；有模型专属限额（如 Claude Fable `modelIds` 限定）和 Antigravity `gemini`/`3p-` 分池时只计入适用于该模型的窗口。
+- 数据来自服务端已推送的 `providers` 与 `usageLimitSources` 快照（`useLimitReader`），随分钟时钟更新，不发额外请求。没有上报限额或显示 `unavailable` 的实例不显示额度。
+- 改动文件：新增 `useLimitReader.ts`；修改 `ThreadDetailsUsage.logic.ts`（新增并导出 `limitTone`/`limitReading`/`limitResetsAt`/`tightestLimit`，Antigravity 模型匹配 helper 在本地文件内实现，不改 `packages/`）、`ModelListRow.tsx`、`ModelPickerContent.tsx`、`ProviderModelPicker.tsx`（在 `belowList` 之后渲染限额行）、`ComposerControlsBar.tsx`（传 `showLimits`）。
+
+## 错误只出现一次
+
+- 当线程错误已经是时间线中对应失败行（`item.type === "error"`、`status === "failed"`、`failure.message` 相同且 `lastErrorSource` 以 `${item.id}@` 开头）时，不再在顶部浮动 `ChatBannerLane` 里重复渲染 `ThreadErrorBanner`；只保留一个 `sr-only` 的 `role="alert"` 供屏幕阅读器播报，同时把 `hasTimelineTopBanner` 同步为最终可见横幅状态以保留顶部渐隐遮罩。
+- 时间线未展示的错误（本地草稿/发送错误、`source` 为空的错误等）照常显示浮动横幅；ChatGPT 限额类错误（带管理员申请/用量按钮）也保留浮动横幅。
+- 改动文件：`ChatView.logic.ts`（新增 `threadErrorHasTimelineRow`）、`ThreadErrorBanner.tsx`（导出 `isChatGptLimitCode`）、`ChatView.tsx`。
+
+## 构建、原子发布与热重载
+
+新增根目录脚本 `scripts/publish.sh`：
+
+1. rsync `apps/custom-web/` → `t3-fork/apps/custom-web/` 并执行 `vp build`。
+2. 把上一版 `dist/` 快照到 `~/.local/share/t3-code-plugin-publish/<destHash>/previous/`。
+3. 将所有非 map 资源通过同目录临时文件 + `mv -f` 原子写入目标目录（默认根目录 `dist/`），清理上一版清单里已不再产出的旧 chunk。
+4. 最后原子替换 `index.html` 并 `touch` 更新 mtime；T3 桌面端 `DesktopCustomFrontend` 原生 watcher 检测到后自动 `forceReload`。
+5. 回滚：`./scripts/publish.sh --rollback`。
+
 ## 同步上游
 
 1. 在 `t3-fork` 里 fetch 新 tag 并切换。

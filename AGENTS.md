@@ -42,13 +42,34 @@ t3-fork/apps/web/         # 上游原版，只用于对比
 - 修改 `apps/custom-web/package.json`（包名 `@t3tools/custom-web`）
 - 修改 `apps/custom-web/src/components/chat/ComposerModelEffort.tsx`（推理强度滑条与模型弹层底部面板）
 - 修改 `apps/custom-web/src/components/chat/ComposerFooterControls.tsx`（权限纵向菜单）
-- 修改 `apps/custom-web/src/components/chat/ProviderModelPicker.tsx`（列表下方插槽、输入框内向上展开）
-- 修改 `apps/custom-web/src/components/chat/ModelPickerContent.tsx`（模型列表滚动条两端样式）
-- 修改 `apps/custom-web/src/components/chat/ModelListRow.tsx`（模型名称字号）
+- 修改 `apps/custom-web/src/components/chat/ProviderModelPicker.tsx`（列表下方插槽、输入框内向上展开、底部当前模型限额行 `showLimits`）
+- 修改 `apps/custom-web/src/components/chat/ModelPickerContent.tsx`（模型列表滚动条两端样式、`showLimits` 行内额度透传）
+- 修改 `apps/custom-web/src/components/chat/ModelListRow.tsx`（模型名称字号、右侧剩余/已用额度百分比）
+- 新增 `apps/custom-web/src/components/chat/useLimitReader.ts`（从已推送快照读取模型最紧限额，不发额外请求）
+- 修改 `apps/custom-web/src/components/chat/ThreadDetailsUsage.logic.ts`（导出 `limitTone`、`limitReading`、`tightestLimit` 等并适配 6399）
+- 修改 `apps/custom-web/src/components/chat/ThreadErrorBanner.tsx`（`isChatGptLimitCode`）
+- 修改 `apps/custom-web/src/components/ChatView.logic.ts`（`threadErrorHasTimelineRow`）
+- 新增 `scripts/publish.sh`（rsync + 构建 + 原子写回 `dist/` 并最后更新 `index.html` 触发 T3 原生热重载，支持 `--rollback`）
 - 修改 `apps/custom-web/src/hooks/useSettings.ts`（默认开启按项目分组的侧边栏与项目手动排序）
 - 修改 `apps/custom-web/src/components/settings/SettingsPanels.tsx`（项目排序的默认值与重置）
 
-## 日常修改：只改样式
+## 日常修改：一键构建、发布与热重载
+
+桌面端保持 `View → Use Custom Frontend…` 指向本仓库的 `dist/` 时，一条命令完成同步、构建和原子发布：
+
+```sh
+./scripts/publish.sh
+```
+
+脚本先把所有新资源原子写入 `dist/` 并清理上一版遗留的旧 chunk，**最后才原子替换并 `touch index.html`**，T3 桌面端原生 watcher 检测到 `index.html` 变化后自动 `forceReload`。被替换的上一版快照保存在 `~/.local/share/t3-code-plugin-publish/` 下，回滚并同样触发自动重载：
+
+```sh
+./scripts/publish.sh --rollback       # 回滚到上一版
+./scripts/publish.sh --skip-build     # 不重新构建，直接发布已有构建产物
+./scripts/publish.sh --dest <目录>    # 发布到其他自定义前端目录
+```
+
+## 日常修改：只改样式（手动命令）
 
 不跟上游时，跳过更新和对比，直接构建：
 

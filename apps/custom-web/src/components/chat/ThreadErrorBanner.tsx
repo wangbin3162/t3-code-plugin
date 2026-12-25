@@ -37,6 +37,11 @@ export function copyAdminRequest() {
   );
 }
 
+/** A ChatGPT limit comes with actions of its own, so its banner still shows beside the timeline. */
+export function isChatGptLimitCode(code: string | null | undefined): boolean {
+  return code === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE || code === CHATGPT_USAGE_LIMIT_CODE;
+}
+
 export function getThreadErrorBannerMessage(error: string): string {
   let payload: unknown;
   try {
@@ -98,7 +103,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   const gt = useGT();
   if (!error) return null;
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
-  const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
+  const chatGptLimit = isChatGptLimitCode(errorCode);
   const variant = errorClass === "usage_limit" || chatGptLimit ? "warning" : "error";
   return (
     <div className="pointer-events-auto mx-auto w-fit max-w-[min(48rem,calc(100%-2rem))] pt-3">
