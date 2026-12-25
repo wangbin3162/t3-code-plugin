@@ -1,6 +1,6 @@
-# 输入框上下文用量圆环
+# 输入框上下文用量圆环与自定义前端改动记录
 
-在 T3 Code 输入框下方的控制行右侧显示当前会话的上下文用量圆环。
+在 T3 Code 输入框下方的控制行右侧（权限模式左侧）显示当前会话的上下文用量圆环。
 
 - 基线版本：`v0.1.17-nightly.20261218.6399`
 - 实现方式：自定义前端（Custom Frontend），不是 T3 插件
@@ -16,29 +16,24 @@
 - 插件 API 只出现在未合并的 `feat/plugin-system` 分支上。
 - 即使在那套 API 里，`composer.controls` 的 `pieces` 也是不透明的 React 节点，插件拿不到 thread / token 用量，无法计算真实百分比。
 
-所以圆环只能改 web 前端，再通过 `View → Use Custom Frontend…` 加载。
+所以这些界面定制只能改 web 前端，再通过 `View → Use Custom Frontend…` 加载。
 
 ## 改动清单
 
 | 文件 | 改动 |
 | --- | --- |
-| `apps/custom-web/src/components/chat/ContextUsageRing.tsx` | 新增圆环组件（SVG） |
-| `apps/custom-web/src/components/chat/ComposerControlsBar.tsx` | 增加 `contextWindow` prop，并在控制行末尾渲染圆环 |
-| `apps/custom-web/src/components/chat/ChatComposer.tsx` | 增加 `contextWindow` prop，传给 `ComposerControlsBar` |
+| `apps/custom-web/src/components/chat/ContextUsageRing.tsx` | 圆环组件（SVG） |
+| `apps/custom-web/src/components/chat/ComposerControlsBar.tsx` | `contextWindow` prop、圆环渲染与模型选择器 `showLimits` |
+| `apps/custom-web/src/components/chat/ChatComposer.tsx` | `contextWindow` prop 传给 `ComposerControlsBar` |
 | `apps/custom-web/src/components/ChatView.tsx` | 把已有的 `activeContextWindow` 传给 `ChatComposer` |
 
 ## 数据来源与显示规则
 
 - 数据来自 `ChatView.tsx` 里已有的 `deriveLatestContextWindowSnapshot(...)`，类型是 `ContextWindowSnapshot`（`@t3tools/client-runtime/state/context-window`）。
-- 圆环读取 `usedTokens`、`maxTokens`、`usedPercentage`。
-- 三个值任一为空时，圆环不渲染，不占布局。
-- 颜色：
-  - `< 60%`：`text-muted-foreground`
-  - `60%–84%`：`text-warning`
-  - `>= 85%`：`text-destructive`
-- Hover / 键盘聚焦显示 T3 自带的 Tooltip，内容例如：`64k / 200k (32%)`。
-- 输入框控件行隐藏时（`composerControlsHidden`），圆环一起隐藏。
-- 组件尺寸跟随控制行：展开 `20px`，折叠 `16px`。
+- 圆环读取 `usedTokens`、`maxTokens`、`usedPercentage`，三个值任一为空时不渲染。
+- 颜色：`< 60%` 为 `text-muted-foreground`，`60%–84%` 为 `text-warning`，`>= 85%` 为 `text-destructive`。
+- Hover / 键盘聚焦显示 Tooltip（如 `64k / 200k (32%)`）。
+- 输入框控件行隐藏时（`composerControlsHidden`）圆环一起隐藏；尺寸展开 `20px`、折叠 `16px`。
 
 ## 构建
 
@@ -130,6 +125,18 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 4. 最后原子替换 `index.html` 并 `touch` 更新 mtime；T3 桌面端 `DesktopCustomFrontend` 原生 watcher 检测到后自动 `forceReload`。
 5. 回滚：`./scripts/publish.sh --rollback`。
 
+## 侧边栏信息密度：等待行显示具体请求
+
+- 新增 `apps/custom-web/src/components/sidebar/useThreadAsk.ts`（`useThreadAsk`、`pendingAskText`、`firstTextLine`）：从已加载投影提取具体在等用户什么（密钥 label、审批命令/原因或提问文本），去掉 markdown 行首标记并截断到 160 字符。
+- `SidebarThreadRow.tsx` 仅在 `status === "approval" || status === "input"` 且非预览行时订阅该请求详情（非等待行零额外详情订阅、高度与布局完全不变）。
+- 命中具体请求文本时，在标题行下方多出一行带状态色小圆点的单行截断摘要（`data-sidebar-ask-line`），同时拼入行的 `aria-label`。适用于项目文件夹单行模式等 `card` 以外的行变体（`card` 变体因固定高度几何计算未插入额外行）。
+
+## 右侧详情卡增强
+
+- Context 行：右侧数值改为百分比（完整 token 数与输入/输出明细保留在 Tooltip），行尾新增 Compact 图标按钮（`Minimize2Icon`），直接调用 `ChatView` 已有的 `onCompactContext`（发送 `/compact`）。不可用时按钮保持可悬停并通过 Tooltip 说明原因（运行中、有未答请求、断线或不可压缩）。
+- Session / Weekly 限额：当为单一来源账号且限额窗口 `<=2` 时，直接在详情卡展示限额卡片，不再折叠在需要点击展开的 disclosure 后面（与 refurnish 的 `singleSource` 逻辑一致）。
+- 改动文件：`ThreadDetailsUsage.tsx`、`ThreadDetailsPanel.tsx`、`ChatView.tsx`。
+
 ## 同步上游
 
 1. 在 `t3-fork` 里 fetch 新 tag 并切换。
@@ -150,5 +157,5 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 - 只验证了构建；没有做截图或视觉走查。
 - provider 不上报 `maxTokens` 时，圆环自动隐藏。
 - 新会话、没有 provider token 用量时，圆环不显示。
-- 移动端不加载自定义前端，因此移动端没有这个圆环。
+- 移动端不加载自定义前端，因此移动端没有这些定制。
 - 根目录 `apps/custom-web` 被跟踪，`t3-fork` 不提交。

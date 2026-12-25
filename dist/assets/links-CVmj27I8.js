@@ -1,0 +1,2 @@
+import{pV as e}from"./ownerWindow-ATnVZROv.js";var t=new Set([`http:`,`https:`,`mailto:`]);function n(n){let r=e(n);return r&&t.has(r.protocol)?r.href:void 0}export{n as t};
+//# sourceMappingURL=links-CVmj27I8.js.map

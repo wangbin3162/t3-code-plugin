@@ -3086,6 +3086,15 @@ export default function ChatView(props: ChatViewProps) {
     pendingUserInputs.length > 0;
   // A typed /compact queues behind a running turn, so only the immediate compaction waits for idle.
   const compactDisabled = compactThreadUnavailable || isWorking || missingWorkspace !== null;
+  const compactUnavailableReason = !compactDisabled
+    ? null
+    : isWorking
+      ? gt`Wait for the current turn to finish`
+      : pendingApprovals.length > 0 || pendingUserInputs.length > 0
+        ? gt`Answer the pending request first`
+        : activeEnvironmentUnavailable
+          ? gt`Reconnect to the environment first`
+          : gt`Compaction is not available right now`;
   // The context window is the current conversation's, so neither a handoff destination nor
   // the fresh session armed by /clear inherits it.
   const resumeCompactionDeadlineMs =
@@ -4671,7 +4680,9 @@ export default function ChatView(props: ChatViewProps) {
                                   machineLocked={machineLocked}
                                   onComposerFocusRequest={scheduleComposerFocusStable}
                                   {...(canCheckoutPullRequestIntoThread
-                                    ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
+                                    ? {
+                                        onCheckoutPullRequestRequest: openPullRequestDialogStable,
+                                      }
                                     : {})}
                                   {...(canChangeEnvironment
                                     ? { onEnvironmentChange: onEnvironmentChangeStable }
@@ -4821,6 +4832,8 @@ export default function ChatView(props: ChatViewProps) {
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
                     contextWindow: activeContextWindow,
                   }}
+                  onCompactContext={onComposerCompactContextStable}
+                  compactContextUnavailableReason={compactUnavailableReason}
                   taskList={detailsTaskList}
                 />
 

@@ -168,6 +168,7 @@ import {
   type SidebarRowLine,
   type SidebarRowToken,
 } from "./sidebarRowLayout";
+import { useThreadAsk } from "./useThreadAsk";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
@@ -1129,6 +1130,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     props.wokeAt,
     gt,
   );
+  const waitingOnUser = status === "approval" || status === "input";
+  const threadAsk = useThreadAsk({
+    threadRef,
+    enabled: !props.preview && waitingOnUser,
+    ownAsk: true,
+    childAsk: false,
+  });
   const shouldRecede = shouldRecedeThreadListRow({
     status,
     isUnread,
@@ -1821,6 +1829,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const topTokens = tokensFor("top").filter((token) => token !== slotTime);
   // The pin sits after a leading project icon, where it sat before the line could be arranged.
   const leadingTopTokens = topTokens[0]?.id === "projectIcon" ? 1 : 0;
+  // While a row needs the user, show the exact command/question under its title instead of
+  // making the reader open each thread to find out. Other rows keep their single-line height.
+  const askText = !isRenaming && threadAsk?.text ? threadAsk.text : null;
+  const showAskLine = askText !== null;
+  const askLine = showAskLine ? (
+    <div
+      data-sidebar-ask-line="true"
+      className="mt-0.5 flex min-h-4 min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+    >
+      <span
+        aria-hidden
+        className={cn("size-1.5 shrink-0 rounded-full bg-current", topStatus?.className)}
+      />
+      <span className="min-w-0 truncate">{askText}</span>
+    </div>
+  ) : null;
   const metaLine = bottomFolds ? null : (
     <div
       className={cn(
@@ -1858,7 +1882,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     // sizes the content box, so the surface's hint leaves out its own block padding.
     const skipOffscreenClassName = cn(
       "[content-visibility:auto]",
-      metaLine !== null && multiline
+      (metaLine !== null && multiline) || showAskLine
         ? outline
           ? "[contain-intrinsic-size:auto_--spacing(10.5)]"
           : "[contain-intrinsic-size:auto_--spacing(13.5)]"
@@ -1927,7 +1951,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               tabIndex={0}
               data-sidebar-row={threadKey}
               data-sidebar-parent={props.navigationParent}
-              aria-label={accessibility.label}
+              aria-label={askText ? `${accessibility.label}. ${askText}` : accessibility.label}
               aria-current={accessibility.current}
               data-testid={
                 outline
@@ -1940,7 +1964,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               className={cn(
                 rowSurfaceClassName,
                 outline && skipOffscreenClassName,
-                multiline
+                multiline || showAskLine
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
@@ -1957,7 +1981,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           }
         >
           {/* `contents` keeps one-line rows a single flex row. */}
-          <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
+          <div
+            className={
+              multiline || showAskLine ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"
+            }
+          >
             {inFolder ? null : (
               <span
                 className={cn(
@@ -2137,6 +2165,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {props.sweepAction !== null ? dragDestination : null}
           </div>
+          {askLine}
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
       </li>

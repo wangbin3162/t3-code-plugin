@@ -36,6 +36,9 @@ t3-fork/apps/web/         # 上游原版，只用于对比
 当前定制涉及：
 
 - 新增 `apps/custom-web/src/components/chat/ContextUsageRing.tsx`
+- 新增 `apps/custom-web/src/components/sidebar/useThreadAsk.ts`（提取等待审批/输入的具体文本）
+- 修改 `apps/custom-web/src/components/sidebar/SidebarThreadRow.tsx`（等待行标题下显示具体命令/问题第二行）
+- 修改 `apps/custom-web/src/components/chat/ThreadDetailsUsage.tsx`、`ThreadDetailsPanel.tsx`（Context 行 Compact 按钮与百分比、单账号限额直接展开）
 - 修改 `apps/custom-web/src/components/chat/ComposerControlsBar.tsx`
 - 修改 `apps/custom-web/src/components/chat/ChatComposer.tsx`
 - 修改 `apps/custom-web/src/components/ChatView.tsx`
@@ -146,5 +149,6 @@ git push
 
 - 只改根目录的 `apps/custom-web`。
 - 不提交 `t3-fork/`、`node_modules/`、`apps/custom-web/dist/`、`.env*`、`*.map`。
+- 本仓库启用了非 cone 模式的 sparse-checkout（只默认放行根目录文件、`apps/custom-web`、`dist`）。新建 `docs/`、`scripts/` 等目录文件时，`git add` 需加 `--sparse` 参数，否则文件不会进提交。
 - `dist/` 是故意提交的构建产物；每次改完都要重新构建并提交。
 - 上游代码风格和检查规则见 `t3-fork/AGENTS.md`。

@@ -20,7 +20,7 @@ import { Link } from "@tanstack/react-router";
 import { groupBy } from "effect/Array";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, TrendingUpIcon } from "lucide-react";
+import { ChevronDownIcon, Minimize2Icon, TrendingUpIcon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -186,6 +186,38 @@ export function ThreadDetailsUsage({
             (driver ? (providerClients.get(driver)?.label ?? driver) : gt`Usage limits`);
           const count = pool?.columns.length ?? 1;
           const [weekly] = weeklyLimits;
+          // A single account with two or three readings takes no more room than its disclosure.
+          const singleSource =
+            groups.length === 1 &&
+            !accountLabel &&
+            count === 1 &&
+            (!pool || driver === provider?.driver);
+          const limitRows = (
+            <div className="mx-px flex flex-wrap gap-x-3 gap-y-1 px-2.5 pt-0.5">
+              {limits.flatMap(({ key, reading }) => {
+                const { weeklyMembers } = reading;
+                const props = { anchor: limitsRef, now, showUsed, accountLabel };
+                if (!weeklyMembers) {
+                  return <LimitRow key={key} {...props} reading={reading} />;
+                }
+                return weeklyMembers.map((member) => (
+                  <LimitRow
+                    key={JSON.stringify([key, member.account.key])}
+                    {...props}
+                    member={member}
+                    reading={limitReading(member.window, now, showUsed)}
+                  />
+                ));
+              })}
+            </div>
+          );
+          if (singleSource && limits.length <= 2) {
+            return (
+              <div key={key} className="col-span-3 min-w-0">
+                {limitRows}
+              </div>
+            );
+          }
           const summary = weekly ? [weekly] : limits.length > 3 ? limits.slice(0, 2) : limits;
           const overflow = (weekly ? weeklyLimits : limits).length - summary.length;
           return (
@@ -261,25 +293,7 @@ export function ThreadDetailsUsage({
                   />
                 </span>
               </CollapsibleTrigger>
-              <CollapsiblePanel>
-                <div className="mx-px flex flex-wrap gap-x-3 gap-y-1 px-2.5 pt-0.5">
-                  {limits.flatMap(({ key, reading }) => {
-                    const { weeklyMembers } = reading;
-                    const props = { anchor: limitsRef, now, showUsed, accountLabel };
-                    if (!weeklyMembers) {
-                      return <LimitRow key={key} {...props} reading={reading} />;
-                    }
-                    return weeklyMembers.map((member) => (
-                      <LimitRow
-                        key={JSON.stringify([key, member.account.key])}
-                        {...props}
-                        member={member}
-                        reading={limitReading(member.window, now, showUsed)}
-                      />
-                    ));
-                  })}
-                </div>
-              </CollapsiblePanel>
+              <CollapsiblePanel>{limitRows}</CollapsiblePanel>
             </Collapsible>
           );
         })}
@@ -337,7 +351,16 @@ function UsageAccessRow({
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+export function ThreadDetailsContext({
+  usage,
+  onCompact,
+  compactUnavailableReason,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly onCompact?: (() => void) | undefined;
+  /** Why compacting cannot start now; the button stays hoverable to say so. */
+  readonly compactUnavailableReason?: string | null | undefined;
+}) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -360,18 +383,21 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
       showHeading={false}
       data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+      <div
+        className={cn(
+          "grid gap-x-3 text-xs",
+          onCompact
+            ? "grid-cols-[auto_minmax(3rem,1fr)_auto_auto]"
+            : "grid-cols-[auto_minmax(3rem,1fr)_auto]",
+        )}
+      >
         <UsageRow
           label={gt({ context: "context window row label" })`Context`}
           fill={used}
           tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
           tick={tick}
           muted
-          value={
-            maxTokens !== null
-              ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, locale)}`
-              : usedTokens
-          }
+          value={used !== null ? `${used}%` : usedTokens}
           ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
           tooltip={
             <>
@@ -405,6 +431,33 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
             </>
           }
         />
+        {onCompact ? (
+          <div className="-ms-2 flex items-center justify-end pe-1">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost-muted"
+                    aria-label={gt`Compact context`}
+                    aria-disabled={compactUnavailableReason ? true : undefined}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (!compactUnavailableReason) onCompact();
+                    }}
+                    className="text-muted-foreground hover:text-foreground"
+                  />
+                }
+              >
+                <Minimize2Icon className="size-3.5" aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipPopup side="top">
+                {compactUnavailableReason ?? gt`Compact context`}
+              </TooltipPopup>
+            </Tooltip>
+          </div>
+        ) : null}
       </div>
     </ThreadDetailsSection>
   );
