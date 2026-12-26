@@ -1,0 +1,2 @@
+function e(e,t){return e.replace(/<\/body>\s*<\/html>\s*$/,`</body></html>`).replace(/__([a-z]+)__/g,(e,n)=>{let r=t[n];if(r===void 0)throw Error(`Missing preview value: ${n}`);return r})}export{e as t};
+//# sourceMappingURL=previewHtml-CEvPNfyC.js.map

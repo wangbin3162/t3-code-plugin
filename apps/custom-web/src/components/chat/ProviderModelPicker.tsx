@@ -1,10 +1,7 @@
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  type ProviderInstanceId,
-  type EnvironmentId,
-  type ProviderDriverKind,
-  type ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
@@ -117,7 +114,7 @@ function ModelPickerLimitLine(props: {
     // No intrinsic width, so a long line never widens the picker.
     <p
       data-model-picker-limit
-      className="w-0 min-w-full truncate border-t border-border/70 px-3 py-2 text-xs text-muted-foreground"
+      className="w-0 min-w-full truncate border-t border-border/70 px-3 py-1.5 text-2xs text-muted-foreground"
     >
       {reading.window.label}{" "}
       <span
@@ -186,8 +183,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   footer?: ReactNode;
   /** Rendered under the model list inside the same card, such as the effort slider. */
   belowList?: ReactNode;
-  /** Shows each model's tightest usage limit in the list and the selected model's below it. */
+  /** Shows the selected model's tightest usage limit line below the list. */
   showLimits?: boolean;
+  /** Shows the search input above the model list. Hidden by default for a compact picker. */
+  showSearch?: boolean;
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
   const [uncontrolledIsMenuOpen, setUncontrolledIsMenuOpen] = useState(false);
@@ -215,6 +214,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   // Touch opens on the popup itself so the on-screen keyboard stays down until the search is tapped.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const size = props.size ?? "sm";
+  const showSearch = props.showSearch ?? false;
   const docked = props.effortColumn !== undefined;
 
   const activeEntry =
@@ -417,7 +417,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           : (props.getModelDisabledReason?.(instanceId, model) ?? null)
       }
       onInstanceModelChange={handleInstanceModelChange}
-      showLimits={props.showLimits === true}
+      showSearch={showSearch}
       {...(docked
         ? {
             docked,
@@ -560,7 +560,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             unlock?.();
           };
         }}
-        initialFocus={isCoarsePointer ? popupRef : searchInputRef}
+        initialFocus={isCoarsePointer || !showSearch ? popupRef : searchInputRef}
         align={props.popupAlign ?? "start"}
         // The composer's picker opens above it and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
@@ -573,7 +573,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       >
         {props.effortColumn ? (
           <DockedPickerContext value={{ modelLabel: triggerTitle }}>
-            <div className="flex max-h-(--available-height) flex-col">
+            <div className="flex max-h-(--available-height) max-w-(--available-width) flex-col">
               {/* One fixed height, so a model with more options never resizes the popup. Short
                   windows shrink it and keep the footer. */}
               <div className="flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col">

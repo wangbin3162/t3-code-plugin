@@ -1,0 +1,2 @@
+function e(e,t){let n=e.toLowerCase();if(n!==`sup`&&n!==`sub`||!/^\s*[\d+−-][\d+−\s-]*$/u.test(t))return null;let r=n===`sup`?`⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻`:`₀₁₂₃₄₅₆₇₈₉₊₋`;return t.replace(/\S/gu,e=>r[/\d/u.test(e)?+e:e===`+`?10:11])}const t=Uint8Array;function n(e){if(t.fromBase64)return t.fromBase64(e);let n=atob(e),r=new Uint8Array(n.length);for(let e=0;e<n.length;e++)r[e]=n.charCodeAt(e);return r}export{e as n,n as t};
+//# sourceMappingURL=base64-DHBHc6DS.js.map

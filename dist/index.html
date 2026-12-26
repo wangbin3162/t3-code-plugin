@@ -401,8 +401,8 @@
     </script>
     <!-- vite.config.ts stamps the web build's channel into this title. -->
     <title>T3 Code (Beta)</title>
-    <script type="module" crossorigin src="/assets/index-CV6mfqyx.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/preload-helper-CnU0GjjZ.js">
+    <script type="module" crossorigin src="/assets/index-VXeHTR20.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/preload-helper-BjsnqQaZ.js">
   </head>
   <body>
     <div id="root">
@@ -446,8 +446,19 @@
           return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
         };
         const render = (progress) => {
-          migrationPanel.hidden = !progress;
-          if (!progress) return;
+          if (!migrationPanel.isConnected) return;
+          const connecting = migrationPanel.dataset.connecting;
+          const waiting = performance.now();
+          migrationPanel.hidden = !progress && (!connecting || waiting < 5000);
+          if (migrationPanel.hidden) return;
+          byId("title").hidden = !progress;
+          byId("track").hidden = !progress;
+          if (!progress) {
+            if (count.textContent !== connecting) count.textContent = connecting;
+            elapsedLabel.textContent = ` · ${formatElapsed(waiting)}`;
+            hint.hidden = true;
+            return;
+          }
           const key = `${progress.current}/${progress.total}`;
           if (key !== stepKey) {
             stepKey = key;

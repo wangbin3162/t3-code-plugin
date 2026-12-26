@@ -10,19 +10,16 @@ import {
   ComposerModelPicker,
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type RuntimeMode,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { cn } from "~/lib/utils";
 import { resolveComposerTraitsInput } from "./composerProviderState";
-import { ContextUsageRing } from "./ContextUsageRing";
+import { ContextUsageRing, type TurnTokenRateSnapshot } from "./ContextUsageRing";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { ComposerEffortPanel, describeComposerEffort } from "./ComposerModelEffort";
@@ -48,6 +45,7 @@ export function ComposerControlsBar(props: {
   selectedModel: string;
   selectedProviderModels: ServerProvider["models"];
   contextWindow: ContextWindowSnapshot | null;
+  tokenRate: TurnTokenRateSnapshot | null;
   composerModelOptions: ReturnType<typeof useComposerProviderModel>["composerModelOptions"];
   reportedModelSelection: ChatComposerProps["reportedModelSelection"];
   promptUltrathink: PromptUltrathink;
@@ -97,6 +95,7 @@ export function ComposerControlsBar(props: {
     selectedModel,
     selectedProviderModels,
     contextWindow,
+    tokenRate,
     composerModelOptions,
     reportedModelSelection,
     promptUltrathink,
@@ -236,7 +235,11 @@ export function ComposerControlsBar(props: {
       <div data-composer-tail-controls="true" className="flex shrink-0 items-center gap-0.5">
         {composerControlsHidden ? null : (
           <>
-            <ContextUsageRing contextWindow={contextWindow} size={controlSize} />
+            <ContextUsageRing
+              contextWindow={contextWindow}
+              tokenRate={tokenRate}
+              size={controlSize}
+            />
             <ComposerFooterModeControls
               runtimeMode={compatibleRuntimeMode}
               runtimeModeOptions={compatibleRuntimeModeOptions}

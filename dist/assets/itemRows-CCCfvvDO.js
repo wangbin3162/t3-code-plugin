@@ -1,0 +1,2 @@
+var e=`first:rounded-t-xl last:rounded-b-xl px-3 py-3 sm:px-4`,t=`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`;export{t as n,e as t};
+//# sourceMappingURL=itemRows-CCCfvvDO.js.map

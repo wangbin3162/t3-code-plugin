@@ -1,13 +1,11 @@
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react";
-import { useLegendListRef } from "~/hooks/useLegendListRef";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  type ProviderInstanceId,
-  type EnvironmentId,
-  type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/keybindings";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { resolveSelectableModel } from "@t3tools/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -16,9 +14,9 @@ import {
 } from "@t3tools/client-runtime/providerUpdateRequiredModels";
 import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
 import { useNavigate } from "@tanstack/react-router";
-import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import {
   memo,
+  useCallback,
   useState,
   useEffect,
   useEffectEvent,
@@ -29,8 +27,6 @@ import {
 } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { ModelListRow } from "./ModelListRow";
-import { limitTone } from "./ThreadDetailsUsage.logic";
-import { useLimitReader } from "./useLimitReader";
 import { ModelPickerSidebar } from "./ModelPickerSidebar";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import { getProviderStatusMessage, hasProviderSetup } from "./ProviderStatusBanner";
@@ -77,7 +73,7 @@ import {
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
-import { providerModelKey, sortProviderModelItems } from "../../modelOrdering";
+import { providerModelKey, sortProviderModelItems } from "@t3tools/client-runtime/model-ordering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
 
 type ModelPickerItem = {
@@ -94,6 +90,7 @@ type ModelPickerItem = {
   acpRegistryIconUrl?: string | undefined;
   continuationGroupKey?: string | undefined;
   isLegacy?: boolean | undefined;
+  notice?: string;
   isUnavailable?: boolean | undefined;
 };
 
@@ -177,15 +174,6 @@ function adjacentModelPickerProvider(input: {
 }
 
 const EMPTY_MODEL_JUMP_LABELS = new Map<string, string>();
-const MODEL_LIST_ESTIMATED_ITEM_SIZE = 32;
-// Rendered heights in `--spacing` units. Chrome is the search box and list padding, plus a 1px border.
-const ROW_UNITS = 8;
-const ROW_SEPARATOR_UNITS = 0.5;
-const LIST_CHROME_UNITS = 15.5;
-
-function ModelListSeparator() {
-  return <div className="h-0.5" />;
-}
 
 function modelJumpLabelsByKey(
   modelKeys: ReadonlyArray<string>,
@@ -279,60 +267,57 @@ function ModelPickerProviderNotices({
 }
 
 function ModelPickerList({
-  listRef,
+  scrollContainerRef,
   itemKeys,
-  extraData,
   renderItem,
 }: {
-  listRef: RefObject<LegendListRef | null>;
+  scrollContainerRef: RefObject<HTMLDivElement | null>;
   itemKeys: ReadonlyArray<string>;
-  extraData: unknown;
   renderItem: (props: { item: string; index: number }) => ReactNode;
 }) {
   const gt = useGT();
   const [showTopScrollFade, setShowTopScrollFade] = useState(false);
   const [showBottomScrollFade, setShowBottomScrollFade] = useState(false);
-  const updateScrollFades = () => {
-    const metrics = listRef.current?.getState();
-    if (!metrics) return;
-    setShowTopScrollFade(!metrics.isAtStart);
-    setShowBottomScrollFade(!metrics.isAtEnd);
-  };
-  const scrollRef = useLegendListRef(listRef, updateScrollFades);
+  const updateScrollFades = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    setShowTopScrollFade(el.scrollTop > 1);
+    setShowBottomScrollFade(el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+  }, [scrollContainerRef]);
+
+  useLayoutEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    updateScrollFades();
+    const observer = new ResizeObserver(updateScrollFades);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, [scrollContainerRef, updateScrollFades]);
+
+  if (itemKeys.length === 0) {
+    return null;
+  }
 
   return (
     <div
+      ref={scrollContainerRef}
+      onScroll={updateScrollFades}
       className={cn(
-        "relative min-h-0 overflow-hidden pr-px",
-        itemKeys.length > 0 ? "flex-1" : "h-0",
+        // Auto-sizes to fit every row without a scrollbar; scrolls only when exceeding viewport height.
+        "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain",
+        "[&::-webkit-scrollbar-track]:my-1.5 [&::-webkit-scrollbar-track]:rounded-full",
+        "[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-y-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-clip-padding",
+        getVirtualizedScrollFadeClassName({
+          top: showTopScrollFade,
+          bottom: showBottomScrollFade,
+        }),
       )}
     >
-      <ComboboxListVirtualized aria-label={gt`Models`}>
-        <LegendList<string>
-          ref={scrollRef}
-          data={itemKeys}
-          extraData={extraData}
-          keyExtractor={(modelKey) => modelKey}
-          renderItem={renderItem}
-          estimatedItemSize={MODEL_LIST_ESTIMATED_ITEM_SIZE}
-          drawDistance={480}
-          recycleItems
-          contentContainerClassName="pl-2 pr-px"
-          ItemSeparatorComponent={ModelListSeparator}
-          onLayout={updateScrollFades}
-          onScroll={updateScrollFades}
-          onReady={updateScrollFades}
-          className={cn(
-            // The bar stops short of the list's ends and its thumb keeps round caps.
-            "scrollbar-gutter-stable h-full overflow-x-hidden overscroll-y-contain py-1.5",
-            "[&::-webkit-scrollbar-track]:my-2 [&::-webkit-scrollbar-track]:rounded-full",
-            "[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-y-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-clip-padding",
-            getVirtualizedScrollFadeClassName({
-              top: showTopScrollFade,
-              bottom: showBottomScrollFade,
-            }),
-          )}
-        />
+      <ComboboxListVirtualized flush aria-label={gt`Models`}>
+        <div className="flex flex-col gap-px px-1 py-1">
+          {itemKeys.map((item, index) => renderItem({ item, index }))}
+        </div>
       </ComboboxListVirtualized>
     </div>
   );
@@ -380,11 +365,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   /** Closes the list column, inside the popup's fixed height. */
   listFooter?: ReactNode;
   onAddProvider?: () => void;
-  /** Shows each model's tightest usage limit, as the thread details panel reads it. */
-  showLimits?: boolean;
+  /** Shows the search input above the model list. Hidden by default for a compact picker. */
+  showSearch?: boolean;
 }) {
   const gt = useGT();
-  const limits = useLimitReader(props.showLimits ? props.environmentId : null);
+  const showSearch = props.showSearch ?? false;
   const messages = useMessages();
   const locale = useLocale();
   const {
@@ -399,7 +384,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     onOpenProviderSetup,
   } = props;
   const [searchQuery, setSearchQuery] = useState("");
-  const modelListRef = useRef<LegendListRef | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const pickerContentRef = useRef<HTMLDivElement>(null);
   const view = useOwnerWindow();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this picker's mount to global keydown handlers
@@ -506,8 +491,41 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const [searchHeight, setSearchHeight] = useState(0);
   const toggleFavorite = useToggleEnvironmentModelFavorite(props.environmentId);
 
+  const focusModelList = (target: "first" | "selected" | "last" = "selected") => {
+    const items = Array.from(
+      pickerContentRef.current?.querySelectorAll<HTMLElement>(
+        '[data-slot="combobox-item"]:not([data-disabled])',
+      ) ?? [],
+    );
+    if (items.length === 0) return false;
+    const item =
+      target === "last"
+        ? items[items.length - 1]
+        : target === "selected"
+          ? (items.find((node) => node.getAttribute("aria-selected") === "true") ?? items[0])
+          : items[0];
+    if (!item) return false;
+    item.focus({ preventScroll: true });
+    item.scrollIntoView({ block: "nearest" });
+    return true;
+  };
+
+  const focusSidebarButton = () => {
+    const sidebar = pickerContentRef.current?.querySelector("[data-model-picker-sidebar]");
+    const button =
+      sidebar?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]:not(:disabled)') ??
+      sidebar?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    if (!button) return false;
+    button.focus({ preventScroll: true });
+    return true;
+  };
+
   const focusSearchInput = () => {
-    searchInputRef.current?.focus({ preventScroll: true });
+    if (showSearch) {
+      searchInputRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    focusModelList("selected");
   };
 
   const handleSelectInstance = (instanceId: ProviderInstanceId | "favorites") => {
@@ -630,6 +648,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           ...(model.subProvider ? { subProvider: model.subProvider } : {}),
           ...(model.badge ? { badge: model.badge } : {}),
           ...(model.isLegacy ? { isLegacy: true } : {}),
+          ...(model.notice ? { notice: model.notice } : {}),
           ...(model.isUnavailable ? { isUnavailable: true } : {}),
           instanceId,
           driverKind: entry.driverKind,
@@ -654,34 +673,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     ),
   );
   const isLocked = lockedProvider !== null;
-  const isSearching = searchQuery.trim().length > 0;
-  // Fit the tallest tab so switching tabs never resizes the popup and moves the rail under the cursor.
-  const tallestTabUnits = (() => {
-    const unitsByTab = new Map<ProviderInstanceId | "favorites", number>();
-    const addRow = (tab: ProviderInstanceId | "favorites") => {
-      const previous = unitsByTab.get(tab);
-      unitsByTab.set(
-        tab,
-        previous === undefined ? ROW_UNITS : previous + ROW_SEPARATOR_UNITS + ROW_UNITS,
-      );
-    };
-    const tabsWithLegacyRow = new Set<ProviderInstanceId>();
-    for (const model of flatModels) {
-      if (!matchesLockedProvider(model)) continue;
-      const isFavorite = favoritesSet.has(providerModelKey(model.instanceId, model.slug));
-      if (isFavorite) addRow("favorites");
-      if (model.isLegacy && !isFavorite) {
-        tabsWithLegacyRow.add(model.instanceId);
-      } else {
-        addRow(model.instanceId);
-      }
-    }
-    for (const instanceId of tabsWithLegacyRow) addRow(instanceId);
-    for (const [instanceId, subProviders] of subProvidersByInstance) {
-      for (const _subProvider of subProviders) addRow(instanceId);
-    }
-    return Math.max(0, ...unitsByTab.values());
-  })();
+  const isSearching = showSearch && searchQuery.trim().length > 0;
   const lockedDisabledInstanceIds = (() => {
     if (!isLocked) {
       return undefined;
@@ -913,15 +905,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           [entry.instanceId, resolveProviderInstanceInitials(entry, instanceEntries)] as const,
       ),
   );
-  const modelListExtraData = {
-    badgedInstanceIds,
-    badgeTextByInstanceId,
-    favoritesSet,
-    modelJumpLabelByKey,
-    activeModelKey,
-    selectedModelKeySet,
-    limits,
-  };
 
   const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
     if (
@@ -956,6 +939,74 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       );
       return;
     }
+    if (
+      !showSearch &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      (event.key === "ArrowDown" || event.key === "ArrowUp")
+    ) {
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest("[data-model-picker-effort]") ||
+        target?.closest("[data-model-picker-option-menu]") ||
+        target?.closest("[data-model-picker-sidebar]")
+      ) {
+        return;
+      }
+      const items = Array.from(
+        pickerContentRef.current?.querySelectorAll<HTMLElement>(
+          '[data-slot="combobox-item"]:not([data-disabled])',
+        ) ?? [],
+      );
+      if (items.length === 0) return;
+      const activeIndex = items.findIndex((item) => item === view.document.activeElement);
+      event.preventDefault();
+      event.stopPropagation();
+      if (activeIndex < 0) {
+        focusModelList(event.key === "ArrowUp" ? "last" : "first");
+      } else if (event.key === "ArrowUp" && activeIndex === 0) {
+        if (showSidebar && focusSidebarButton()) return;
+        items[items.length - 1]?.focus({ preventScroll: true });
+        items[items.length - 1]?.scrollIntoView({ block: "nearest" });
+      } else {
+        const nextIndex =
+          (activeIndex + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        items[nextIndex]?.focus({ preventScroll: true });
+        items[nextIndex]?.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
+    if (
+      !showSearch &&
+      props.onFocusEffort &&
+      event.key === "ArrowRight" &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey
+    ) {
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest("[data-model-picker-sidebar]") ||
+        target?.closest("[data-model-picker-effort]") ||
+        target?.closest("[data-model-picker-option-menu]")
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const highlighted = highlightedModelKeyRef.current
+        ? parseModelPickerModelKey(highlightedModelKeyRef.current)
+        : null;
+      const pickedNew =
+        highlighted !== null &&
+        highlightedModelKeyRef.current !== activeModelKey &&
+        handleModelSelect(highlighted.slug, highlighted.instanceId) !== null;
+      if (!pickedNew) props.onFocusEffort();
+      return;
+    }
     const jumpIndex = modelPickerJumpIndexFromCommand(command ?? "");
     if (jumpIndex === null) {
       return;
@@ -986,26 +1037,20 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       <div
         ref={pickerContentRef}
         className={cn(
-          "relative flex w-screen max-w-90 flex-row overflow-hidden",
-          props.docked ? "max-sm:h-56 max-sm:w-full max-sm:max-w-none" : "max-h-86.5",
-        )}
-        // Docked, the popup sets the height; a minimum here would overflow short windows.
-        style={
+          "relative flex w-screen max-w-76 flex-col overflow-hidden",
           props.docked
-            ? undefined
-            : isSearching
-              ? { height: searchHeight }
-              : {
-                  minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS} + 1px), calc(var(--spacing) * 86.5))`,
-                }
-        }
+            ? "max-sm:h-56 max-sm:w-full max-sm:max-w-none"
+            : "max-h-(--available-height)",
+        )}
+        style={isSearching ? { height: searchHeight } : undefined}
         data-model-picker-content="true"
       >
         {showSidebar && (
           <ModelPickerSidebar
+            orientation="horizontal"
             selectedInstanceId={selectedInstanceId}
             onSelectInstance={handleSelectInstance}
-            onFocusSearch={focusSearchInput}
+            onFocusList={focusSearchInput}
             instanceEntries={sidebarInstanceEntries}
             badgeTextByInstanceId={badgeTextByInstanceId}
             showFavorites
@@ -1025,19 +1070,20 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           inline
           items={allItemKeys}
           filteredItems={filteredItemKeys}
+          inputValue={searchQuery}
           filter={null}
           autoHighlight
           open
-          virtualized
+          virtualized={false}
           multiple={onToggleModel !== undefined}
           value={onToggleModel ? [...selectedModelKeySet] : activeModelKey}
           onItemHighlighted={(modelKey, eventDetails) => {
             highlightedModelKeyRef.current = typeof modelKey === "string" ? modelKey : null;
             if (eventDetails.reason === "keyboard" && eventDetails.index >= 0) {
-              void modelListRef.current?.scrollIndexIntoView?.({
-                index: eventDetails.index,
-                animated: false,
-              });
+              const items = pickerContentRef.current?.querySelectorAll<HTMLElement>(
+                '[data-slot="combobox-item"]',
+              );
+              items?.[eventDetails.index]?.scrollIntoView({ block: "nearest" });
             }
           }}
           onValueChange={(value, details) => {
@@ -1067,119 +1113,109 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
             }
           }}
         >
-          <div
-            className={cn(
-              "flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40",
-              showSidebar && "border-l border-border/70",
-            )}
-          >
-            <ComboboxSearchInput
-              ref={searchInputRef}
-              placeholder={gt`Search models...`}
-              value={searchQuery}
-              onChange={(e) => {
-                if (!isSearching) setSearchHeight(pickerContentRef.current?.offsetHeight ?? 0);
-                setSearchQuery(e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing || e.keyCode === 229) {
-                  (e as typeof e & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
-                  e.stopPropagation();
-                  return;
-                }
-                if (
-                  showSidebar &&
-                  !e.altKey &&
-                  !e.ctrlKey &&
-                  !e.metaKey &&
-                  ((e.key === "ArrowLeft" && !e.shiftKey && searchQuery.length === 0) ||
-                    (e.key === "Tab" && e.shiftKey))
-                ) {
-                  const sidebar = e.currentTarget
-                    .closest("[data-model-picker-content]")
-                    ?.querySelector("[data-model-picker-sidebar]");
-                  const button =
-                    sidebar?.querySelector<HTMLButtonElement>(
-                      'button[aria-pressed="true"]:not(:disabled)',
-                    ) ?? sidebar?.querySelector<HTMLButtonElement>("button:not(:disabled)");
-                  if (button) {
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40">
+            {showSearch ? (
+              <ComboboxSearchInput
+                ref={searchInputRef}
+                placeholder={gt`Search models...`}
+                value={searchQuery}
+                onChange={(e) => {
+                  if (!isSearching) setSearchHeight(pickerContentRef.current?.offsetHeight ?? 0);
+                  setSearchQuery(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                    (
+                      e as typeof e & { preventBaseUIHandler?: () => void }
+                    ).preventBaseUIHandler?.();
+                    e.stopPropagation();
+                    return;
+                  }
+                  if (
+                    showSidebar &&
+                    !e.altKey &&
+                    !e.ctrlKey &&
+                    !e.metaKey &&
+                    ((e.key === "ArrowUp" && !e.shiftKey) || (e.key === "Tab" && e.shiftKey))
+                  ) {
+                    if (focusSidebarButton()) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      return;
+                    }
+                  }
+                  if (e.key === "Escape") {
                     e.preventDefault();
                     e.stopPropagation();
-                    button.focus();
+                    onRequestClose?.();
                     return;
                   }
-                }
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onRequestClose?.();
-                  return;
-                }
-                if (
-                  props.onFocusEffort &&
-                  e.key === "ArrowRight" &&
-                  !e.altKey &&
-                  !e.ctrlKey &&
-                  !e.metaKey &&
-                  !e.shiftKey &&
-                  e.currentTarget.selectionStart === searchQuery.length
-                ) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  // The column shows the selected model's effort, so a highlighted model is picked
-                  // first; the owning popup then moves focus to that model's levels.
-                  const highlighted = highlightedModelKeyRef.current
-                    ? parseModelPickerModelKey(highlightedModelKeyRef.current)
-                    : null;
-                  const pickedNew =
-                    highlighted !== null &&
-                    highlightedModelKeyRef.current !== activeModelKey &&
-                    handleModelSelect(highlighted.slug, highlighted.instanceId) !== null;
-                  if (!pickedNew) props.onFocusEffort();
-                  return;
-                }
-                if (e.key === "Enter" && highlightedModelKeyRef.current) {
-                  (e as typeof e & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const legacyInstanceId = parseModelPickerLegacySectionKey(
-                    highlightedModelKeyRef.current,
-                  );
-                  if (legacyInstanceId) {
-                    toggleLegacySection(legacyInstanceId);
+                  if (
+                    props.onFocusEffort &&
+                    e.key === "ArrowRight" &&
+                    !e.altKey &&
+                    !e.ctrlKey &&
+                    !e.metaKey &&
+                    !e.shiftKey &&
+                    e.currentTarget.selectionStart === searchQuery.length
+                  ) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const highlighted = highlightedModelKeyRef.current
+                      ? parseModelPickerModelKey(highlightedModelKeyRef.current)
+                      : null;
+                    const pickedNew =
+                      highlighted !== null &&
+                      highlightedModelKeyRef.current !== activeModelKey &&
+                      handleModelSelect(highlighted.slug, highlighted.instanceId) !== null;
+                    if (!pickedNew) props.onFocusEffort();
                     return;
                   }
-                  if (subProviderSectionByKey.has(highlightedModelKeyRef.current)) {
-                    toggleSubProviderSection(highlightedModelKeyRef.current);
+                  if (e.key === "Enter" && highlightedModelKeyRef.current) {
+                    (
+                      e as typeof e & { preventBaseUIHandler?: () => void }
+                    ).preventBaseUIHandler?.();
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const legacyInstanceId = parseModelPickerLegacySectionKey(
+                      highlightedModelKeyRef.current,
+                    );
+                    if (legacyInstanceId) {
+                      toggleLegacySection(legacyInstanceId);
+                      return;
+                    }
+                    if (subProviderSectionByKey.has(highlightedModelKeyRef.current)) {
+                      toggleSubProviderSection(highlightedModelKeyRef.current);
+                      return;
+                    }
+                    const model = parseModelPickerModelKey(highlightedModelKeyRef.current);
+                    if (model) {
+                      handleModelSelect(model.slug, model.instanceId, e.shiftKey);
+                    }
                     return;
                   }
-                  const model = parseModelPickerModelKey(highlightedModelKeyRef.current);
-                  if (model) {
-                    handleModelSelect(model.slug, model.instanceId, e.shiftKey);
-                  }
-                  return;
-                }
-                e.stopPropagation();
-              }}
-              onMouseDown={(e) => e.stopPropagation()}
-              onTouchStart={(e) => e.stopPropagation()}
-            />
+                  e.stopPropagation();
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+              />
+            ) : null}
 
             <ModelPickerList
-              listRef={modelListRef}
+              scrollContainerRef={scrollContainerRef}
               itemKeys={filteredItemKeys}
-              extraData={modelListExtraData}
               renderItem={({ item: modelKey, index }) => {
                 if (legacySection?.key === modelKey) {
                   return (
                     <ComboboxItem
+                      key={modelKey}
                       hideIndicator
                       index={index}
                       value={modelKey}
                       aria-expanded={legacySection.isExpanded}
-                      className="group w-full cursor-pointer"
+                      className="group min-h-6 w-full cursor-pointer px-2 py-0.5 sm:min-h-6"
                     >
-                      <span className="text-sm leading-snug text-muted-foreground group-hover:text-foreground group-data-highlighted:text-foreground">
+                      <span className="text-2xs leading-tight text-muted-foreground group-hover:text-foreground group-data-highlighted:text-foreground">
                         {legacySection.isExpanded
                           ? gt({ context: "collapses the list of older models" })`Show less`
                           : gt({ context: "expands the list of older models" })`Show more`}
@@ -1192,16 +1228,17 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                   const unavailable = subProviderSection.unavailableReason !== undefined;
                   return (
                     <ComboboxItem
+                      key={modelKey}
                       hideIndicator
                       index={index}
                       value={modelKey}
                       disabled={unavailable}
                       aria-expanded={unavailable ? undefined : subProviderSection.isExpanded}
-                      className="group w-full cursor-pointer"
+                      className="group min-h-6 w-full cursor-pointer px-2 py-0.5 sm:min-h-6"
                     >
                       <div className="min-w-0 flex-1 text-left">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <div className="min-w-0 truncate text-sm font-normal leading-snug">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <div className="min-w-0 truncate text-2xs font-normal leading-tight">
                             {subProviderSection.name}
                           </div>
                           {unavailable ? (
@@ -1210,7 +1247,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                             </Badge>
                           ) : null}
                         </div>
-                        <div className="mt-1 text-xs font-normal leading-snug text-muted-foreground">
+                        <div className="text-3xs font-normal leading-snug text-muted-foreground">
                           {subProviderSection.unavailableReason ??
                             gt`${plural(
                               { count: subProviderSection.models.length },
@@ -1224,7 +1261,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                       {unavailable ? null : (
                         <ChevronRightIcon
                           className={cn(
-                            "size-4 shrink-0 transition-transform",
+                            "size-3.5 shrink-0 transition-transform",
                             subProviderSection.isExpanded && "rotate-90",
                           )}
                         />
@@ -1238,7 +1275,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 }
                 const disabledReason =
                   getModelDisabledReason?.(model.instanceId, model.slug) ?? null;
-                const limit = limits.read(model.instanceId, model.slug);
                 return (
                   <ModelListRow
                     key={modelKey}
@@ -1263,17 +1299,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     providerBadgeText={badgeTextByInstanceId.get(model.instanceId)}
                     showNewBadge={model.badge === "new"}
                     unavailable={model.isUnavailable === true}
+                    notice={model.notice}
                     jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
                     disabledReason={disabledReason}
-                    limit={limit ? `${limit.displayed}%` : null}
-                    limitLabel={
-                      limit
-                        ? limits.showUsed
-                          ? gt`${{ used: limit.displayed }}% used`
-                          : gt`${{ left: limit.displayed }}% left`
-                        : null
-                    }
-                    limitTone={limit ? limitTone(limit.left, false) : null}
                     onToggleFavorite={toggleFavorite}
                   />
                 );

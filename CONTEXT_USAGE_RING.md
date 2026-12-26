@@ -2,7 +2,7 @@
 
 在 T3 Code 输入框下方的控制行右侧（权限模式左侧）显示当前会话的上下文用量圆环。
 
-- 基线版本：`v0.1.17-nightly.20261218.6399`
+- 基线版本：`v0.1.19-nightly.20261226.6820`
 - 实现方式：自定义前端（Custom Frontend），不是 T3 插件
 - 源码位置：`apps/custom-web`（提交到仓库）
 - 构建产物：仓库根目录 `dist/`（提交）
@@ -30,10 +30,11 @@
 ## 数据来源与显示规则
 
 - 数据来自 `ChatView.tsx` 里已有的 `deriveLatestContextWindowSnapshot(...)`，类型是 `ContextWindowSnapshot`（`@t3tools/client-runtime/state/context-window`）。
-- 圆环读取 `usedTokens`、`maxTokens`、`usedPercentage`，三个值任一为空时不渲染。
-- 颜色：`< 60%` 为 `text-muted-foreground`，`60%–84%` 为 `text-warning`，`>= 85%` 为 `text-destructive`。
-- Hover / 键盘聚焦显示 Tooltip（如 `64k / 200k (32%)`）。
-- 输入框控件行隐藏时（`composerControlsHidden`）圆环一起隐藏；尺寸展开 `20px`、折叠 `16px`。
+- 圆环读取 `usedTokens`、`maxTokens`、`usedPercentage`，三个值任一为空时不渲染圆环。
+- 圆环样式对齐参考图：加粗 `2px` 描边（折叠 `1.75px`）、浅色轨道 `stroke-foreground/12`；颜色 `< 60%` 为 `text-primary`、`60%–84%` 为 `text-warning`、`>= 85%` 为 `text-destructive`；右侧百分比使用 `font-mono tabular-nums text-muted-foreground/70`。
+- 圆环右侧显示 `tok/s` 输出速率（绿色 `GaugeIcon` + `font-mono tabular-nums text-success`）：由 `deriveLatestTurnTokenRate` 计算，优先取当前 `providerThread` 最近一轮已完成 turn 的 `turnTokenUsage.outputTokens / (completedAt - startedAt)`，其次回退到 `contextWindow.lastOutputTokens / durationMs`；无可用数据时自动隐藏。
+- Hover / 键盘聚焦显示 Tooltip（圆环如 `64k / 200k (32%)`，速率如 `480 tok / 1.8s (270 tok/s)`）。
+- 输入框控件行隐藏时（`composerControlsHidden`）一起隐藏；尺寸展开 `14px`、折叠 `13px`。
 
 ## 构建
 
@@ -102,12 +103,20 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 
 ## 模型弹层额度显示
 
-输入框模型选择弹层（`showLimits`，不影响设置页里的模型选择器）现在显示 provider 限额：
+输入框模型选择弹层（`showLimits`，不影响设置页里的模型选择器）现在显示当前选中模型的限额汇总行：
 
-- 每个模型行右侧显示该模型最紧限额窗口的百分比（默认 `xx%` 剩余；跟随 `usageLimitsShowUsed` 设置显示已用百分比），`<=10%` 剩余显示 error 色、`<=20%` 显示 warning 色。
+- 模型列表行内不再显示各模型的额度百分比（已按需求移除，避免占用模型名空间）。
 - 滑条面板下方显示当前选中模型的限额行：窗口名、`剩余/已用百分比` 和距离重置的倒计时（如 `Weekly 39% left · resets in 2d 4h`）；有模型专属限额（如 Claude Fable `modelIds` 限定）和 Antigravity `gemini`/`3p-` 分池时只计入适用于该模型的窗口。
 - 数据来自服务端已推送的 `providers` 与 `usageLimitSources` 快照（`useLimitReader`），随分钟时钟更新，不发额外请求。没有上报限额或显示 `unavailable` 的实例不显示额度。
-- 改动文件：新增 `useLimitReader.ts`；修改 `ThreadDetailsUsage.logic.ts`（新增并导出 `limitTone`/`limitReading`/`limitResetsAt`/`tightestLimit`，Antigravity 模型匹配 helper 在本地文件内实现，不改 `packages/`）、`ModelListRow.tsx`、`ModelPickerContent.tsx`、`ProviderModelPicker.tsx`（在 `belowList` 之后渲染限额行）、`ComposerControlsBar.tsx`（传 `showLimits`）。
+- 改动文件：新增 `useLimitReader.ts`；修改 `ThreadDetailsUsage.logic.ts`（新增并导出 `limitTone`/`limitReading`/`limitResetsAt`/`tightestLimit`，Antigravity 模型匹配 helper 在本地文件内实现，不改 `packages/`）、`ProviderModelPicker.tsx`（在 `belowList` 之后渲染限额行）、`ComposerControlsBar.tsx`（传 `showLimits`）。
+
+## 模型选择弹窗紧凑化（对齐 Antigravity 风格）
+
+- Provider 切换栏由左侧竖向边栏改为**顶部横向图标栏**（`ModelPickerSidebar.tsx` 新增 `orientation="horizontal"` 并设为默认），底部滑动短条指示当前选中项，Favorites 与 `+` 添加按钮保留在同一横栏两端，Tooltip 改为向上弹出。
+- **默认隐藏搜索输入框**（`ModelPickerContent.tsx` / `ProviderModelPicker.tsx` 新增 `showSearch?: boolean`，默认 `false`），打开后焦点落在弹窗本身，`↑` / `↓`、`Enter`、`Escape`、`⌘1`..`⌘9` 及横栏 `←` / `→` 切 provider 仍正常可用。
+- **列表紧凑与自适应高度**：移除固定的 `max-h-86.5` 与按最高 tab 撑开的 `minHeight`；`ModelPickerList` 改为原生 flex 列表（取消 `LegendList` 虚拟滚动与 `scrollbar-gutter-stable` 占位），高度严格跟随当前 provider 模型数量，仅在超出视口可用高度（`--available-height`）时滚动。
+- **字号与行内留白优化**：模型行改用 `text-2xs`（11px）、`min-h-6` 紧凑行高、`size-3.5` 图标，移除行内用量百分比，未收藏星标仅悬停/高亮时占位显示，勾选图标靠右对齐，`Kbd` 快捷键角标缩小至 `h-4` / `text-3xs`；滑条面板标题与底部限额行同步收敛内边距与字号。
+- 改动文件：`ModelPickerSidebar.tsx`、`ModelListRow.tsx`、`ModelPickerContent.tsx`、`ProviderModelPicker.tsx`、`ComposerModelEffort.tsx`。
 
 ## 错误只出现一次
 
@@ -151,6 +160,7 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 - `v0.1.17-nightly.20261213.6145` → `v0.1.17-nightly.20261213.6158`：上游 50 个前端文件更新，同样没有触及本定制文件；新增两个 micromark 补丁依赖，已重新安装。
 - `v0.1.17-nightly.20261213.6158` → `v0.1.17-nightly.20261214.6235`：上游 344 个前端文件有变化。上游改了 `ChatView.tsx`、`ChatComposer.tsx`、`ComposerFooterControls.tsx`、`ComposerModelEffort.tsx`、`index.css`，三向合并均无冲突；其余上游文件直接同步。
 - `v0.1.17-nightly.20261214.6235` → `v0.1.17-nightly.20261218.6399`：上游 846 个前端文件有变化，并改动了多个定制文件。`ChatComposer.tsx`、`ComposerModelEffort.tsx` 仅 import 行冲突，已手工合并；其余定制文件三向合并无冲突。
+- `v0.1.17-nightly.20261218.6399` → `v0.1.19-nightly.20261226.6820`：上游 1,791 个前端文件有变化（主要是 `@t3tools/contracts` 子路径导入拆分与模型行 `notice` 字段）。13 个定制文件自动合并无冲突，9 个文件各 1 处冲突已手工合并；同时同步完成模型弹窗紧凑化改造。
 
 ## 已知限制
 
