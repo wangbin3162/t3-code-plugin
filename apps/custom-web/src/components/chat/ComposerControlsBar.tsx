@@ -11,6 +11,7 @@ import {
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -46,6 +47,8 @@ export function ComposerControlsBar(props: {
   selectedProviderModels: ServerProvider["models"];
   contextWindow: ContextWindowSnapshot | null;
   tokenRate: TurnTokenRateSnapshot | null;
+  streamingThreadRef: ScopedThreadRef | null;
+  streamingItemId: string | null;
   composerModelOptions: ReturnType<typeof useComposerProviderModel>["composerModelOptions"];
   reportedModelSelection: ChatComposerProps["reportedModelSelection"];
   promptUltrathink: PromptUltrathink;
@@ -96,6 +99,8 @@ export function ComposerControlsBar(props: {
     selectedProviderModels,
     contextWindow,
     tokenRate,
+    streamingThreadRef,
+    streamingItemId,
     composerModelOptions,
     reportedModelSelection,
     promptUltrathink,
@@ -238,6 +243,8 @@ export function ComposerControlsBar(props: {
             <ContextUsageRing
               contextWindow={contextWindow}
               tokenRate={tokenRate}
+              streamingThreadRef={streamingThreadRef}
+              streamingItemId={streamingItemId}
               size={controlSize}
             />
             <ComposerFooterModeControls

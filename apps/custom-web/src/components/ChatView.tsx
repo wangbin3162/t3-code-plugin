@@ -123,6 +123,7 @@ import {
   runStateSelector,
   selectCompactionRows,
   selectConversationRows,
+  selectStreamingAssistantItemId,
   selectHasDeferredTurnWork,
   selectPendingBackgroundTasks,
   selectPendingHandoffSource,
@@ -1879,6 +1880,11 @@ export default function ChatView(props: ChatViewProps) {
     activeProviderThread?.id,
     activeContextWindow,
   );
+  const rawStreamingAssistantItemId = useQuietThreadVisibleTurnItemsValue(
+    routeThreadDetailRef,
+    selectStreamingAssistantItemId,
+  );
+  const streamingAssistantItemId = phase === "running" ? rawStreamingAssistantItemId : null;
   const shellBackgroundTasks = shellPendingBackgroundTasks(serverThreadShell);
   const projectedBackgroundTasks = useThreadStructureValue(
     shellBackgroundTasks === null ? routeThreadDetailRef : null,
@@ -4647,6 +4653,8 @@ export default function ChatView(props: ChatViewProps) {
                                 resumeCompactionTokens={resumeCompactionTokens}
                                 contextWindow={activeContextWindow}
                                 tokenRate={activeTurnTokenRate}
+                                streamingThreadRef={routeThreadDetailRef}
+                                streamingItemId={streamingAssistantItemId}
                                 keepFullHistory={keepFullHistory}
                                 onToggleKeepFullHistory={toggleKeepFullHistoryStable}
                                 sideChatAvailable={sideChat.available}

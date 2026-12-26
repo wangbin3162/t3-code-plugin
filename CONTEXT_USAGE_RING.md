@@ -33,7 +33,7 @@
 - 圆环读取 `usedTokens`、`maxTokens`、`usedPercentage`，三个值任一为空时不渲染圆环。
 - 圆环样式对齐参考图：加粗 `2px` 描边（折叠 `1.75px`）、浅色轨道 `stroke-foreground/12`；颜色 `< 60%` 为 `text-primary`、`60%–84%` 为 `text-warning`、`>= 85%` 为 `text-destructive`；右侧百分比使用 `font-mono tabular-nums text-muted-foreground/70`。
 - 两个标签均带 `rounded-md` 悬停背景提示（`hover:bg-accent focus-visible:bg-accent`）与 `cursor-default select-none` 默认箭头光标。
-- 圆环右侧显示 `tok/s` 输出速率（绿色 `GaugeIcon` + `font-mono tabular-nums text-success`）：由 `deriveLatestTurnTokenRate` 计算，优先取当前 `providerThread` 最近一轮已完成 turn 的 `turnTokenUsage.outputTokens / (completedAt - startedAt)`，其次回退到 `contextWindow.lastOutputTokens / durationMs`；无可用数据时自动隐藏。
+- 圆环右侧显示 `tok/s` 输出速率（绿色 `GaugeIcon` + `font-mono tabular-nums text-success`）：由 `TokenRateBadge` 独立叶子组件渲染（复用 `useAssistantMessageText` 订阅，不触发 `ChatView`/`ChatComposer` 重渲染）。流式输出阶段基于 `selectStreamingAssistantItemId`（`assistant_message` 且 `item.streaming === true`）按 `2.5s` 滑动窗口实时估算并平滑更新（Tooltip 标注 `live estimate`）；回合结束后切换为精确的 `turnTokenUsage.outputTokens / (completedAt - startedAt)`（其次回退到 `contextWindow.lastOutputTokens / durationMs`）；无可用数据时自动隐藏。
 - Hover / 键盘聚焦显示 Tooltip（圆环如 `64k / 200k (32%)`，速率如 `480 tok / 1.8s (270 tok/s)`）。
 - 输入框控件行隐藏时（`composerControlsHidden`）一起隐藏；尺寸展开 `14px`、折叠 `13px`。
 

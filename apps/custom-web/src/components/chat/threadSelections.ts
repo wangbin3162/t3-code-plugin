@@ -114,3 +114,13 @@ export const selectCompactionRows = (rows: Rows) =>
 
 export const selectHasDeferredTurnWork = (rows: Rows) =>
   rows.some((row) => row.item.deferredWork?.deferredTurn === true);
+
+export const selectStreamingAssistantItemId = (rows: Rows): string | null => {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const item = rows[index]?.item;
+    if (item?.type === "assistant_message" && item.streaming) {
+      return item.id;
+    }
+  }
+  return null;
+};

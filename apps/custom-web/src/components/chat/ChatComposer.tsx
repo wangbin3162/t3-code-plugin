@@ -561,6 +561,8 @@ export interface ChatComposerProps {
   resumeCompactionTokens: number | null;
   contextWindow: ContextWindowSnapshot | null;
   tokenRate?: TurnTokenRateSnapshot | null;
+  streamingThreadRef?: ScopedThreadRef | null;
+  streamingItemId?: string | null;
   keepFullHistory: boolean;
   onToggleKeepFullHistory: () => void;
   onUsageLimitsCommand?: (() => void) | undefined;
@@ -3519,6 +3521,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         selectedProviderModels={selectedProviderModels}
         contextWindow={props.contextWindow}
         tokenRate={props.tokenRate ?? null}
+        streamingThreadRef={props.streamingThreadRef ?? null}
+        streamingItemId={props.streamingItemId ?? null}
         composerModelOptions={composerModelOptions}
         reportedModelSelection={reportedModelSelection}
         promptUltrathink={promptUltrathink}
