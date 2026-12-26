@@ -417,6 +417,8 @@ import {
 } from "./preparingComposerImages";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { ComposerControlsBar } from "./ComposerControlsBar";
+import { PixelPets } from "./PixelPets";
+import { usePixelPetsPreferences } from "./usePixelPetsPreferences";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
 import { useFreshSessionArmed } from "./freshSessionArms";
@@ -5639,9 +5641,25 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       </div>
     </form>
   );
+  const pixelPetsPrefs = usePixelPetsPreferences();
+  const petMood =
+    pendingApprovals.length > 0 || pendingUserInputs.length > 0
+      ? "waiting"
+      : phase === "running"
+        ? "working"
+        : "idle";
   return (
     <>
       {composerForm}
+      {pixelPetsPrefs.enabled ? (
+        <PixelPets
+          anchorRef={composerMainSurfaceRef}
+          hidden={Boolean(showComposerTopDrawer)}
+          mode={pixelPetsPrefs.pets}
+          mood={petMood}
+          running={phase === "running"}
+        />
+      ) : null}
       {addingSecret ? (
         <AddSecretDialog
           environmentId={environmentId}

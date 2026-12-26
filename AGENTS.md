@@ -35,26 +35,31 @@ t3-fork/apps/web/         # 上游原版，只用于对比
 
 当前定制涉及：
 
-- 新增 `apps/custom-web/src/components/chat/ContextUsageRing.tsx`
+- 新增 `apps/custom-web/src/components/chat/ContextUsageRing.tsx`（上下文用量圆环、等宽百分比与 `tok/s` 平均输出速率，带悬停背景与默认光标）
+- 新增 `apps/custom-web/src/components/chat/pixelPetsEngine.ts`（移植自 `agy-plugin` 的像素宠物 Canvas 2D 绘制、物理、叠放、撞击及会话心情/反应引擎）
+- 新增 `apps/custom-web/src/components/chat/pixelPets.css`（像素渲染、叠放脉冲动画、`prefers-reduced-motion` 与低层级 `z-index: 30`）
+- 新增 `apps/custom-web/src/components/chat/PixelPets.tsx`（Portal 挂载、`ResizeObserver` 锚点跟随与会话状态联动）
+- 新增 `apps/custom-web/src/components/chat/usePixelPetsPreferences.ts`（基于 `localStorage` 的像素宠物开关与组合偏好）
 - 新增 `apps/custom-web/src/components/sidebar/useThreadAsk.ts`（提取等待审批/输入的具体文本）
 - 修改 `apps/custom-web/src/components/sidebar/SidebarThreadRow.tsx`（等待行标题下显示具体命令/问题第二行）
 - 修改 `apps/custom-web/src/components/chat/ThreadDetailsUsage.tsx`、`ThreadDetailsPanel.tsx`（Context 行 Compact 按钮与百分比、单账号限额直接展开）
 - 修改 `apps/custom-web/src/components/chat/ComposerControlsBar.tsx`
-- 修改 `apps/custom-web/src/components/chat/ChatComposer.tsx`
+- 修改 `apps/custom-web/src/components/chat/ChatComposer.tsx`（上下文圆环、`tok/s` 透传与 `<PixelPets />` 挂载）
 - 修改 `apps/custom-web/src/components/ChatView.tsx`
 - 修改 `apps/custom-web/package.json`（包名 `@t3tools/custom-web`）
-- 修改 `apps/custom-web/src/components/chat/ComposerModelEffort.tsx`（推理强度滑条与模型弹层底部面板）
+- 修改 `apps/custom-web/src/components/chat/ComposerModelEffort.tsx`（推理强度滑条、紧凑头部与模型弹层底部面板）
 - 修改 `apps/custom-web/src/components/chat/ComposerFooterControls.tsx`（权限纵向菜单）
-- 修改 `apps/custom-web/src/components/chat/ProviderModelPicker.tsx`（列表下方插槽、输入框内向上展开、底部当前模型限额行 `showLimits`）
-- 修改 `apps/custom-web/src/components/chat/ModelPickerContent.tsx`（模型列表滚动条两端样式、`showLimits` 行内额度透传）
-- 修改 `apps/custom-web/src/components/chat/ModelListRow.tsx`（模型名称字号、右侧剩余/已用额度百分比）
+- 修改 `apps/custom-web/src/components/chat/ProviderModelPicker.tsx`（列表下方插槽、输入框内向上展开、默认隐藏搜索 `showSearch`、底部当前模型限额行 `showLimits`）
+- 修改 `apps/custom-web/src/components/chat/ModelPickerSidebar.tsx`（默认顶部横向 provider 栏与底部滑动指示条）
+- 修改 `apps/custom-web/src/components/chat/ModelPickerContent.tsx`（顶部横栏、隐藏搜索、移除行内用量、自适应高度无多余滚动条、`max-w-76` 宽度）
+- 修改 `apps/custom-web/src/components/chat/ModelListRow.tsx`（`text-2xs`、`min-h-6` 紧凑行、移除行内额度、固定 `size="icon-tiny"` 收藏星标防悬停抖动、右对齐勾选）
 - 新增 `apps/custom-web/src/components/chat/useLimitReader.ts`（从已推送快照读取模型最紧限额，不发额外请求）
-- 修改 `apps/custom-web/src/components/chat/ThreadDetailsUsage.logic.ts`（导出 `limitTone`、`limitReading`、`tightestLimit` 等并适配 6399）
+- 修改 `apps/custom-web/src/components/chat/ThreadDetailsUsage.logic.ts`（导出 `limitTone`、`limitReading`、`tightestLimit` 等并适配 6820）
 - 修改 `apps/custom-web/src/components/chat/ThreadErrorBanner.tsx`（`isChatGptLimitCode`）
 - 修改 `apps/custom-web/src/components/ChatView.logic.ts`（`threadErrorHasTimelineRow`）
 - 新增 `scripts/publish.sh`（rsync + 构建 + 原子写回 `dist/` 并最后更新 `index.html` 触发 T3 原生热重载，支持 `--rollback`）
 - 修改 `apps/custom-web/src/hooks/useSettings.ts`（默认开启按项目分组的侧边栏与项目手动排序）
-- 修改 `apps/custom-web/src/components/settings/SettingsPanels.tsx`（项目排序的默认值与重置）
+- 修改 `apps/custom-web/src/components/settings/SettingsPanels.tsx`（项目排序默认值与重置、像素宠物本地开关与模式设置）
 
 ## 日常修改：一键构建、发布与热重载
 

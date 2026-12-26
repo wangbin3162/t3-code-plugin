@@ -32,6 +32,7 @@
 - 数据来自 `ChatView.tsx` 里已有的 `deriveLatestContextWindowSnapshot(...)`，类型是 `ContextWindowSnapshot`（`@t3tools/client-runtime/state/context-window`）。
 - 圆环读取 `usedTokens`、`maxTokens`、`usedPercentage`，三个值任一为空时不渲染圆环。
 - 圆环样式对齐参考图：加粗 `2px` 描边（折叠 `1.75px`）、浅色轨道 `stroke-foreground/12`；颜色 `< 60%` 为 `text-primary`、`60%–84%` 为 `text-warning`、`>= 85%` 为 `text-destructive`；右侧百分比使用 `font-mono tabular-nums text-muted-foreground/70`。
+- 两个标签均带 `rounded-md` 悬停背景提示（`hover:bg-accent focus-visible:bg-accent`）与 `cursor-default select-none` 默认箭头光标。
 - 圆环右侧显示 `tok/s` 输出速率（绿色 `GaugeIcon` + `font-mono tabular-nums text-success`）：由 `deriveLatestTurnTokenRate` 计算，优先取当前 `providerThread` 最近一轮已完成 turn 的 `turnTokenUsage.outputTokens / (completedAt - startedAt)`，其次回退到 `contextWindow.lastOutputTokens / durationMs`；无可用数据时自动隐藏。
 - Hover / 键盘聚焦显示 Tooltip（圆环如 `64k / 200k (32%)`，速率如 `480 tok / 1.8s (270 tok/s)`）。
 - 输入框控件行隐藏时（`composerControlsHidden`）一起隐藏；尺寸展开 `14px`、折叠 `13px`。
@@ -115,7 +116,7 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 - Provider 切换栏由左侧竖向边栏改为**顶部横向图标栏**（`ModelPickerSidebar.tsx` 新增 `orientation="horizontal"` 并设为默认），底部滑动短条指示当前选中项，Favorites 与 `+` 添加按钮保留在同一横栏两端，Tooltip 改为向上弹出。
 - **默认隐藏搜索输入框**（`ModelPickerContent.tsx` / `ProviderModelPicker.tsx` 新增 `showSearch?: boolean`，默认 `false`），打开后焦点落在弹窗本身，`↑` / `↓`、`Enter`、`Escape`、`⌘1`..`⌘9` 及横栏 `←` / `→` 切 provider 仍正常可用。
 - **列表紧凑与自适应高度**：移除固定的 `max-h-86.5` 与按最高 tab 撑开的 `minHeight`；`ModelPickerList` 改为原生 flex 列表（取消 `LegendList` 虚拟滚动与 `scrollbar-gutter-stable` 占位），高度严格跟随当前 provider 模型数量，仅在超出视口可用高度（`--available-height`）时滚动。
-- **字号与行内留白优化**：模型行改用 `text-2xs`（11px）、`min-h-6` 紧凑行高、`size-3.5` 图标，移除行内用量百分比，未收藏星标仅悬停/高亮时占位显示，勾选图标靠右对齐，`Kbd` 快捷键角标缩小至 `h-4` / `text-3xs`；滑条面板标题与底部限额行同步收敛内边距与字号。
+- **字号、宽度与行内留白优化**：弹窗最大宽度收窄至 `max-w-76`（`304px`）；模型行改用 `text-2xs`（11px）、`min-h-6` 紧凑行高、`size-3.5` 图标，移除行内用量百分比，未收藏星标仅悬停/高亮时出现并固定为 `size="icon-tiny"`（`16px border-0`，消除悬停 4px 高度抖动），勾选图标靠右对齐，`Kbd` 快捷键角标缩小至 `h-4` / `text-3xs`；滑条面板标题与底部限额行同步收敛内边距与字号。
 - 改动文件：`ModelPickerSidebar.tsx`、`ModelListRow.tsx`、`ModelPickerContent.tsx`、`ProviderModelPicker.tsx`、`ComposerModelEffort.tsx`。
 
 ## 错误只出现一次
@@ -145,6 +146,19 @@ rsync -a --delete --exclude '*.map' dist/ ../../../dist/
 - Context 行：右侧数值改为百分比（完整 token 数与输入/输出明细保留在 Tooltip），行尾新增 Compact 图标按钮（`Minimize2Icon`），直接调用 `ChatView` 已有的 `onCompactContext`（发送 `/compact`）。不可用时按钮保持可悬停并通过 Tooltip 说明原因（运行中、有未答请求、断线或不可压缩）。
 - Session / Weekly 限额：当为单一来源账号且限额窗口 `<=2` 时，直接在详情卡展示限额卡片，不再折叠在需要点击展开的 disclosure 后面（与 refurnish 的 `singleSource` 逻辑一致）。
 - 改动文件：`ThreadDetailsUsage.tsx`、`ThreadDetailsPanel.tsx`、`ChatView.tsx`。
+
+## 像素宠物（移植自 agy-plugin，一期 + 二期）
+
+将 `/Users/wangbin/workspace/my-projects/agy-plugin` 的独立 MIT 实现（`85-pixel-pets.js` + `40-pixel-pets.css`）移植到自定义前端，默认蹲在输入框右上沿：
+
+- **一期 MVP**：
+  - `pixelPetsEngine.ts`：纯 TS Canvas 2D 逐像素绘制管线，包含 `clawd`（小钳）与 `cat`（紫团）、8 种漂浮符号、12 种表情姿态、双环调度（100ms tick + 按需 rAF）、`prefers-reduced-motion`、`document.hidden` 跳过绘制；完整交互包括眼神跟随、连点 5 段递进、长按抚摸冒爱心、右键甜甜圈、`Alt+左键` 咖啡、拖拽抛掷反弹、落地压扁尘土、自动走回锚点、双宠叠放与撞击反应、键盘无障碍。
+  - `PixelPets.tsx` + `pixelPets.css`：使用 `createPortal(..., document.body)` 固定定位，规避外层 `overflow-hidden` 裁切；用 `ResizeObserver` + `resize` + `scroll(capture)` 实时跟随 `composerMainSurfaceRef`；`z-index: 30` 并内置 Base UI / T3 浮层 5 点遮挡检测，被向上展开的模型选择器或弹窗遮挡时自动隐藏。
+  - `ChatComposer.tsx`：最小挂载 `<PixelPets />`。
+- **二期增强**：
+  - `usePixelPetsPreferences.ts`：通过独立 `localStorage` 键 `t3-custom-pixel-pets:v1` + `useSyncExternalStore` 持久化开关与宠物组合（`both` / `clawd` / `cat`），不改 `@t3tools/contracts`。
+  - `SettingsPanels.tsx`：新增 `PixelPetsSettingsSection`（`Show pixel pets` 开关 + `Pets shown` 下拉，支持实时同步与重置）。
+  - 会话状态表情联动：`running` 时周期性冒 `spark` / 轻晃；有待审批或提问时周期性 `tilt` + `q`；从 `running` 结束时触发一次 `happy` + `spark` 完成反馈；深色模式下自动提亮 `#4a453f` 符号像素至 `#e5e0d8`。
 
 ## 同步上游
 

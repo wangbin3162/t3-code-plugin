@@ -1,0 +1,94 @@
+/* 输入框上方的两只像素宠物（移植自 agy-plugin 40-pixel-pets.css） */
+.t3-pixel-pets {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  width: 148px;
+  height: 66px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.t3-pixel-pets[data-visible="1"] {
+  opacity: 1;
+}
+
+.t3-pixel-pets[data-occluded="1"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.t3-pixel-pets[data-occluded="1"] .t3-pixel-pet,
+.t3-pixel-pets[data-visible="0"] .t3-pixel-pet {
+  pointer-events: none;
+}
+
+.t3-pixel-pet {
+  position: relative;
+  flex: 0 0 72px;
+  width: 72px;
+  height: 66px;
+  pointer-events: auto;
+  cursor: grab;
+  outline: none;
+  border-radius: 10px;
+  transform: translate3d(0, 0, 0);
+  touch-action: none;
+  -webkit-user-drag: none;
+}
+
+.t3-pixel-pet[data-dragging="1"] {
+  cursor: grabbing;
+  z-index: 2;
+  will-change: transform;
+}
+
+.t3-pixel-pet:focus-visible {
+  outline: 2px solid var(--primary, #2f75c3);
+  outline-offset: 2px;
+}
+
+.t3-pixel-pet-canvas {
+  display: block;
+  width: 72px;
+  height: 66px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  transform-origin: 50% 92%;
+  will-change: transform;
+}
+
+.t3-pixel-pet:hover .t3-pixel-pet-canvas {
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.16));
+}
+
+.t3-pixel-pet[data-stack-hint="1"] .t3-pixel-pet-canvas {
+  animation: t3-pet-stack-pulse 900ms ease-in-out infinite;
+}
+
+@keyframes t3-pet-stack-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 3px rgba(148, 127, 214, 0.6))
+      drop-shadow(0 0 6px rgba(217, 119, 87, 0.28));
+  }
+  50% {
+    filter: drop-shadow(0 0 5px rgba(148, 127, 214, 0.95))
+      drop-shadow(0 0 10px rgba(217, 119, 87, 0.5)) brightness(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t3-pixel-pets {
+    transition: none;
+  }
+
+  .t3-pixel-pet[data-stack-hint="1"] .t3-pixel-pet-canvas {
+    animation: none;
+  }
+}

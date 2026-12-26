@@ -73,6 +73,12 @@ import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
 import { CUSTOM_DEFAULT_CLIENT_SETTINGS } from "../../hooks/useSettings";
+import {
+  DEFAULT_PIXEL_PETS_PREFERENCES,
+  PIXEL_PETS_MODE_OPTIONS,
+  updatePixelPetsPreferences,
+  usePixelPetsPreferences,
+} from "../chat/usePixelPetsPreferences";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
@@ -1059,6 +1065,7 @@ export function GeneralSettingsPanel() {
         />
       </SettingsSection>
 
+      <PixelPetsSettingsSection />
       <SettingsSection id="confirmations" title={gt`Confirmations`}>
         <SettingsRow
           {...setting("unpin-confirmation")}
@@ -2884,5 +2891,80 @@ export function AboutSettingsPanel() {
         />
       </SettingsSection>
     </SettingsPageContainer>
+  );
+}
+
+
+function PixelPetsSettingsSection() {
+  const prefs = usePixelPetsPreferences();
+  const selectedLabel =
+    PIXEL_PETS_MODE_OPTIONS.find((option) => option.value === prefs.pets)?.label ?? "Clawd & Cat";
+  return (
+    <SettingsSection id="pixel-pets" title="Pixel pets">
+      <SettingsRow
+        id="pixel-pets-enabled"
+        title="Show pixel pets"
+        description="Display interactive Clawd and Cat sprites above the composer. Stored locally in this browser."
+        resetAction={
+          prefs.enabled !== DEFAULT_PIXEL_PETS_PREFERENCES.enabled ? (
+            <SettingResetButton
+              ariaLabel="Reset pixel pets visibility to default"
+              onClick={() =>
+                updatePixelPetsPreferences({ enabled: DEFAULT_PIXEL_PETS_PREFERENCES.enabled })
+              }
+            />
+          ) : null
+        }
+        control={
+          <Switch
+            checked={prefs.enabled}
+            onCheckedChange={(checked) => updatePixelPetsPreferences({ enabled: Boolean(checked) })}
+            aria-label="Show pixel pets"
+          />
+        }
+      />
+      {prefs.enabled ? (
+        <SettingsRow
+          id="pixel-pets-mode"
+          title="Pets shown"
+          description="Choose whether to display both pets or just one above the composer."
+          resetAction={
+            prefs.pets !== DEFAULT_PIXEL_PETS_PREFERENCES.pets ? (
+              <SettingResetButton
+                ariaLabel="Reset pixel pets selection to default"
+                onClick={() =>
+                  updatePixelPetsPreferences({ pets: DEFAULT_PIXEL_PETS_PREFERENCES.pets })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={prefs.pets}
+              onValueChange={(value) => {
+                if (value === "both" || value === "clawd" || value === "cat") {
+                  updatePixelPetsPreferences({ pets: value });
+                }
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-full sm:w-auto sm:min-w-44!"
+                aria-label="Pets shown"
+              >
+                <SelectValue>{selectedLabel}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {PIXEL_PETS_MODE_OPTIONS.map((option) => (
+                  <SelectItem hideIndicator key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+      ) : null}
+    </SettingsSection>
   );
 }
