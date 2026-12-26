@@ -44,9 +44,22 @@ function isSameRect(a: PixelPetAnchorRect | null, b: PixelPetAnchorRect | null):
   );
 }
 
+const TRACK_GRACE_MS = 500;
+const TRACK_CHANGE_EXTEND_MS = 120;
+
+function collectAncestors(el: HTMLElement | null): HTMLElement[] {
+  const nodes: HTMLElement[] = [];
+  let node: HTMLElement | null = el;
+  while (node && node !== document.body && node !== document.documentElement) {
+    nodes.push(node);
+    node = node.parentElement;
+  }
+  return nodes;
+}
+
 /**
  * 在 document.body 顶部 portal 渲染可交互的像素宠物，
- * 通过 ResizeObserver + resize + scroll (capture) 紧贴输入框右上沿。
+ * 通过全链路祖先 ResizeObserver / MutationObserver + 动画期 rAF 追踪，紧贴输入框右上沿。
  */
 export function PixelPets({
   anchorRef,
@@ -92,39 +105,111 @@ export function PixelPets({
 
     let lastRect: PixelPetAnchorRect | null = null;
     let rafId: number | null = null;
+    let trackUntil = 0;
+    let observedAnchor: HTMLElement | null = null;
+    let observedAncestors: HTMLElement[] = [];
 
-    const syncRect = () => {
-      rafId = null;
-      const nextRect = readAnchorRect(anchorRef.current);
+    let resizeObserver: ResizeObserver | null = null;
+    let mutationObserver: MutationObserver | null = null;
+
+    const nowMs = () =>
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+
+    const hasActiveAncestorAnimation = (): boolean => {
+      for (const node of observedAncestors) {
+        if (typeof node.getAnimations !== "function") continue;
+        const animations = node.getAnimations();
+        for (const anim of animations) {
+          if (anim.playState === "running") return true;
+        }
+      }
+      return false;
+    };
+
+    const bindObservers = (anchorEl: HTMLElement | null) => {
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+      observedAnchor = anchorEl;
+      observedAncestors = collectAncestors(anchorEl);
+      for (const node of observedAncestors) {
+        resizeObserver?.observe(node);
+        mutationObserver?.observe(node, {
+          attributes: true,
+          attributeFilter: ["class", "style"],
+        });
+      }
+    };
+
+    const syncRect = (): boolean => {
+      const anchorEl = anchorRef.current;
+      if (anchorEl !== observedAnchor) {
+        bindObservers(anchorEl);
+      }
+      const nextRect = readAnchorRect(anchorEl);
       if (!isSameRect(lastRect, nextRect)) {
         lastRect = nextRect;
         controller.setAnchorRect(nextRect);
+        return true;
+      }
+      return false;
+    };
+
+    const step = () => {
+      rafId = null;
+      const changed = syncRect();
+      const now = nowMs();
+      if (changed) {
+        trackUntil = Math.max(trackUntil, now + TRACK_CHANGE_EXTEND_MS);
+      }
+      if (now < trackUntil || hasActiveAncestorAnimation()) {
+        rafId = window.requestAnimationFrame(step);
       }
     };
 
-    const scheduleSync = () => {
+    const scheduleSync = (trackAnimations = false) => {
+      if (trackAnimations) {
+        trackUntil = Math.max(trackUntil, nowMs() + TRACK_GRACE_MS);
+      }
       if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(syncRect);
+      rafId = window.requestAnimationFrame(step);
     };
 
-    syncRect();
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined") {
-      resizeObserver = new ResizeObserver(scheduleSync);
+    const onResize = () => scheduleSync(true);
+    const onScroll = () => scheduleSync(false);
+    const onAnimationEvent = (event: Event, trackAnimations: boolean) => {
       const anchorEl = anchorRef.current;
-      // 监听锚点及上层布局容器，以便侧边栏/详情面板开合导致水平位移时即时同步。
-      let node: HTMLElement | null = anchorEl;
-      let depth = 0;
-      while (node && node !== document.body && depth < 8) {
-        resizeObserver.observe(node);
-        node = node.parentElement;
-        depth += 1;
+      const target = event.target;
+      if (
+        anchorEl &&
+        target instanceof Node &&
+        (target.contains(anchorEl) || anchorEl.contains(target))
+      ) {
+        scheduleSync(trackAnimations);
       }
+    };
+    const onMotionStart = (event: Event) => onAnimationEvent(event, true);
+    const onMotionEnd = (event: Event) => onAnimationEvent(event, false);
+
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => scheduleSync(true));
+    }
+    if (typeof MutationObserver !== "undefined") {
+      mutationObserver = new MutationObserver(() => scheduleSync(true));
     }
 
-    window.addEventListener("resize", scheduleSync, { passive: true });
-    window.addEventListener("scroll", scheduleSync, { passive: true, capture: true });
+    // 监听锚点至 body 之间的全部祖先，确保 draft hero 下沉、面板开合与 FLIP 动画都能实时同步。
+    bindObservers(anchorRef.current);
+    syncRect();
+    if (hasActiveAncestorAnimation()) {
+      scheduleSync(true);
+    }
+
+    window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    document.addEventListener("transitionrun", onMotionStart, { passive: true, capture: true });
+    document.addEventListener("transitionend", onMotionEnd, { passive: true, capture: true });
+    document.addEventListener("animationstart", onMotionStart, { passive: true, capture: true });
+    document.addEventListener("animationend", onMotionEnd, { passive: true, capture: true });
 
     return () => {
       if (rafId !== null) {
@@ -132,8 +217,13 @@ export function PixelPets({
         rafId = null;
       }
       resizeObserver?.disconnect();
-      window.removeEventListener("resize", scheduleSync);
-      window.removeEventListener("scroll", scheduleSync, true);
+      mutationObserver?.disconnect();
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener("transitionrun", onMotionStart, true);
+      document.removeEventListener("transitionend", onMotionEnd, true);
+      document.removeEventListener("animationstart", onMotionStart, true);
+      document.removeEventListener("animationend", onMotionEnd, true);
       controller.dispose();
       controllerRef.current = null;
     };

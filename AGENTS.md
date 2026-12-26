@@ -60,6 +60,9 @@ t3-fork/apps/web/         # 上游原版，只用于对比
 - 新增 `scripts/publish.sh`（rsync + 构建 + 原子写回 `dist/` 并最后更新 `index.html` 触发 T3 原生热重载，支持 `--rollback`）
 - 修改 `apps/custom-web/src/hooks/useSettings.ts`（默认开启按项目分组的侧边栏与项目手动排序）
 - 修改 `apps/custom-web/src/components/settings/SettingsPanels.tsx`（项目排序默认值与重置、像素宠物本地开关与模式设置）
+- 新增 `apps/custom-web/src/components/chat/customProviderIcons.ts`（本地 ACP 自动图标匹配如 `grok` → 经典 xAI 图标，以及基于 `localStorage` 的自定义图标偏好存储）
+- 新增 `apps/custom-web/src/components/settings/ProviderCustomIconPicker.tsx`（Provider 外观区的图标选择器，支持自动匹配、内置品牌图标、Emoji/短文字、自定义图片 URL 或本地上传）
+- 修改 `apps/custom-web/src/components/chat/ProviderInstanceIcon.tsx`、`apps/custom-web/src/components/settings/ProviderInstanceDetail.tsx`、`apps/custom-web/src/components/settings/ProviderInstanceParts.tsx`（透传 `instanceId` 并渲染自定义/自动匹配图标）
 
 ## 日常修改：一键构建、发布与热重载
 

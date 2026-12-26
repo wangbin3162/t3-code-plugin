@@ -1,5 +1,6 @@
-import { type CSSProperties, memo } from "react";
+import { type CSSProperties, memo, useState } from "react";
 
+import { xaiIcon } from "@t3tools/client-runtime/provider-clients";
 import {
   normalizeProviderAccentColor,
   providerAccentForegroundColor,
@@ -10,17 +11,29 @@ import {
 
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
+  ACPRegistryIcon,
   AnthropicIcon,
   AntigravityIcon,
   ClaudeAI,
+  DevinIcon,
+  GitHubIcon,
+  GoogleIcon,
   Icon,
   OllamaIcon,
   OpenAI,
   OpenRouterIcon,
+  Zed,
 } from "../Icons";
 
 import { cn } from "~/lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";
+import {
+  autoMatchLocalAcpProviderIcon,
+  type CustomProviderIconSpec,
+  getCustomProviderIconOverride,
+  type PresetProviderIconId,
+  useCustomProviderIconStore,
+} from "./customProviderIcons";
 import { ProviderPackageIcon } from "./ProviderPackageIcon";
 import {
   AcpRegistryAgentIcon,
@@ -88,9 +101,162 @@ function resolveProviderInstanceAcpRegistryIconUrl(input: {
   );
 }
 
+const PACKAGE_ICON_PRESET_DRIVER: Partial<Record<PresetProviderIconId, ProviderDriverKind>> = {
+  cursor: ProviderDriverKind.make("cursor"),
+  opencode: ProviderDriverKind.make("opencode"),
+  pi: ProviderDriverKind.make("pi"),
+  copilot: ProviderDriverKind.make("copilot"),
+  kiro: ProviderDriverKind.make("kiro"),
+  fx: ProviderDriverKind.make("fx"),
+  muse: ProviderDriverKind.make("muse"),
+};
+
+function CustomProviderImageIcon(props: {
+  readonly url: string;
+  readonly className?: string | undefined;
+}) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  if (failedUrl === props.url) {
+    return (
+      <ACPRegistryIcon
+        className={cn("size-5 shrink-0 text-muted-foreground", props.className)}
+        aria-hidden
+      />
+    );
+  }
+  return (
+    <img
+      alt=""
+      src={props.url}
+      className={cn("size-5 shrink-0 rounded-[4px] object-contain", props.className)}
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailedUrl(props.url)}
+    />
+  );
+}
+
+export function CustomProviderIcon(props: {
+  readonly spec: CustomProviderIconSpec;
+  readonly className?: string | undefined;
+}) {
+  const { spec, className } = props;
+  if (spec.kind === "emoji") {
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          "inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] text-[0.875rem] leading-none font-semibold text-foreground select-none",
+          className,
+        )}
+      >
+        {spec.value}
+      </span>
+    );
+  }
+  if (spec.kind === "image") {
+    return <CustomProviderImageIcon url={spec.url} className={className} />;
+  }
+
+  switch (spec.id) {
+    case "xai":
+      return (
+        <ProviderPackageIcon
+          icon={xaiIcon}
+          className={cn("size-5 shrink-0", className)}
+          aria-hidden
+        />
+      );
+    case "claude":
+      return (
+        <ClaudeAI className={cn("size-5 shrink-0 text-[#d97757]", className)} aria-hidden />
+      );
+    case "anthropic":
+      return (
+        <AnthropicIcon
+          className={cn("size-5 shrink-0 text-black dark:text-white", className)}
+          aria-hidden
+        />
+      );
+    case "openai":
+      return (
+        <OpenAI
+          className={cn("size-5 shrink-0 text-black dark:text-white", className)}
+          aria-hidden
+        />
+      );
+    case "antigravity":
+      return (
+        <AntigravityIcon
+          className={cn("size-5 shrink-0 text-[#5b87bf]", className)}
+          aria-hidden
+        />
+      );
+    case "google":
+      return <GoogleIcon className={cn("size-5 shrink-0", className)} aria-hidden />;
+    case "openrouter":
+      return (
+        <OpenRouterIcon
+          className={cn("size-5 shrink-0 text-black dark:text-white", className)}
+          aria-hidden
+        />
+      );
+    case "ollama":
+      return (
+        <OllamaIcon
+          className={cn("size-5 shrink-0 text-black dark:text-white", className)}
+          aria-hidden
+        />
+      );
+    case "github":
+      return (
+        <GitHubIcon
+          className={cn("size-5 shrink-0 text-black dark:text-white", className)}
+          aria-hidden
+        />
+      );
+    case "zed":
+      return (
+        <Zed
+          className={cn("size-5 shrink-0 text-black dark:text-white", className)}
+          aria-hidden
+        />
+      );
+    case "devin":
+      return <DevinIcon className={cn("size-5 shrink-0", className)} aria-hidden />;
+    case "acp":
+      return (
+        <ACPRegistryIcon
+          className={cn("size-5 shrink-0 text-muted-foreground", className)}
+          aria-hidden
+        />
+      );
+    default: {
+      const driver = PACKAGE_ICON_PRESET_DRIVER[spec.id];
+      const pkgIcon = driver ? providerClients.get(driver)?.icon : undefined;
+      if (pkgIcon) {
+        return (
+          <ProviderPackageIcon
+            icon={pkgIcon}
+            className={cn("size-5 shrink-0", className)}
+            aria-hidden
+          />
+        );
+      }
+      return (
+        <ACPRegistryIcon
+          className={cn("size-5 shrink-0 text-muted-foreground", className)}
+          aria-hidden
+        />
+      );
+    }
+  }
+}
+
 export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   driverKind: ProviderDriverKind;
   displayName: string;
+  instanceId?: string | undefined;
   accentColor?: string | undefined;
   acpRegistryAgentId?: string | undefined;
   acpRegistryIconUrl?: string | undefined;
@@ -109,6 +275,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   badgeClassName?: string;
   indicatorBackground?: string;
 }) {
+  const customIcons = useCustomProviderIconStore();
   const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind] ?? null;
   const packageIcon = providerClients.get(props.driverKind)?.icon;
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
@@ -132,6 +299,15 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
     agentId: props.acpRegistryAgentId,
     iconUrl: props.acpRegistryIconUrl,
   });
+  const customIconOverride = getCustomProviderIconOverride(customIcons, {
+    instanceId: props.instanceId,
+    displayName: props.displayName,
+  });
+  const resolvedCustomIcon =
+    customIconOverride ??
+    (isAcpRegistry && acpRegistryIconUrl === null
+      ? autoMatchLocalAcpProviderIcon(props.displayName)
+      : null);
 
   const compact = props.size === "compact";
   const tab = providerInstanceTabMetrics(compact ? 14 : 20);
@@ -184,7 +360,9 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       style={accentStyle}
       data-provider-accent-color={accentColor}
     >
-      {isAcpRegistry ? (
+      {resolvedCustomIcon ? (
+        <CustomProviderIcon spec={resolvedCustomIcon} className={iconClassName} />
+      ) : isAcpRegistry ? (
         <AcpRegistryAgentIcon
           className={cn("size-5 rounded-none bg-transparent", iconClassName)}
           fallbackClassName="size-full"

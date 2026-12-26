@@ -77,11 +77,18 @@ export function providerInstanceView(
   };
 }
 
-export function ProviderTitleIcon({ instance }: { readonly instance: ProviderInstanceConfig }) {
+export function ProviderTitleIcon({
+  instance,
+  instanceId,
+}: {
+  readonly instance: ProviderInstanceConfig;
+  readonly instanceId?: string | undefined;
+}) {
   const accentColor = normalizeProviderAccentColor(instance.accentColor);
   const local = readProviderConfigText(instance.config, "source") === "local";
   return (
     <ProviderInstanceIcon
+      instanceId={instanceId}
       driverKind={instance.driver}
       displayName={providerInstanceName(instance)}
       accentColor={accentColor}

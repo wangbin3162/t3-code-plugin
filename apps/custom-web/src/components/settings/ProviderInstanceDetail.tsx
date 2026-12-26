@@ -13,6 +13,7 @@ import {
   canManageProviderAccount,
   managedInstanceLocks,
   managedProviderEnableDenial,
+  readProviderConfigText,
   withGenericProviderEnvironment,
   withProviderAccentColor,
   withProviderConfig,
@@ -71,7 +72,9 @@ import {
   settleCustomModelSave,
 } from "./customModelSaves.logic";
 import { InlineCodeText } from "./InlineCodeText";
+import { syncCustomProviderIconDisplayName } from "../chat/customProviderIcons";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
+import { ProviderCustomIconRow } from "./ProviderCustomIconPicker";
 import {
   ProviderSignInKeyRow,
   ProviderEnvironmentSection,
@@ -345,7 +348,7 @@ export function ProviderInstanceDetail({
   return (
     <>
       <header className="flex items-center gap-3 px-3 sm:px-4">
-        <ProviderTitleIcon instance={instance} />
+        <ProviderTitleIcon instance={instance} instanceId={instanceId} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <h2 dir="auto" className="truncate text-base font-semibold text-foreground">
@@ -720,13 +723,35 @@ export function ProviderInstanceDetail({
                 size="sm"
                 className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
                 value={instance.displayName ?? ""}
-                onCommit={(value) =>
-                  nameSave.track(onUpdate(withProviderDisplayName(instance, value)))
-                }
+                onCommit={(value) => {
+                  const nextName = value.trim() || driverOption?.label || name;
+                  syncCustomProviderIconDisplayName({
+                    instanceId,
+                    previousDisplayName: name,
+                    nextDisplayName: nextName,
+                  });
+                  return nameSave.track(onUpdate(withProviderDisplayName(instance, value)));
+                }}
                 placeholder={driverOption?.label ?? gt`Provider name`}
                 spellCheck={false}
               />
             </div>
+          }
+        />
+        <ProviderCustomIconRow
+          instanceId={instanceId}
+          driverKind={instance.driver}
+          displayName={name}
+          accentColor={normalizeProviderAccentColor(instance.accentColor)}
+          acpRegistryAgentId={
+            readProviderConfigText(instance.config, "source") === "local"
+              ? undefined
+              : (readProviderConfigText(instance.config, "agentId") ?? undefined)
+          }
+          acpRegistryIconUrl={
+            readProviderConfigText(instance.config, "source") === "local"
+              ? undefined
+              : (readProviderConfigText(instance.config, "registryIconUrl") ?? undefined)
           }
         />
       </SettingsSection>
